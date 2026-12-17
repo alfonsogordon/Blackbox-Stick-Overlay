@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Overlay Studio · TEST v1.0.13-test</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Overlay Studio · TEST v1.0.14-test</title>
 <style>
 :root{font-family:Inter,system-ui,Segoe UI,sans-serif;color:#e8efff;background:#0a101b}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#172640 0%,#0a101b 55%);min-height:100vh}main{max-width:1360px;margin:auto;padding:38px 20px}h1{font-size:32px;margin:8px 0}p{color:#aab9d2}header{margin-bottom:25px}.tag{color:#73e1da;font-size:12px;letter-spacing:2px;font-weight:700}.layout{display:grid;grid-template-columns:minmax(420px,490px) minmax(0,1fr);gap:20px}.panel{background:#111c2cdd;border:1px solid #31435e;border-radius:20px;padding:22px;box-shadow:0 20px 70px #0004}label{display:block;color:#b4c7df;font-size:13px;margin:16px 0 7px}input,select,button{width:100%;border-radius:10px;border:1px solid #3c526c;background:#19293d;color:#f3f8ff;padding:11px;font:inherit}input[type=file]{font-size:12px}input[type=color]{height:43px;padding:4px 6px;cursor:pointer;appearance:none;-webkit-appearance:none}input[type=color]::-webkit-color-swatch-wrapper{padding:0}input[type=color]::-webkit-color-swatch{border:1px solid #72869e;border-radius:6px}input[type=color]::-moz-color-swatch{border:1px solid #72869e;border-radius:6px}button{background:#287d83;border-color:#51c3c4;cursor:pointer;font-weight:650}button:hover{background:#34989a}button:disabled{opacity:.45;cursor:not-allowed}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(min-width:851px){.layout>section.panel:nth-child(2){position:sticky;top:18px;align-self:start;max-height:calc(100vh - 36px);overflow-y:auto;scrollbar-width:thin}}.preview{background:linear-gradient(135deg,#1b2739,#0d1521);border:1px solid #32425b;border-radius:14px;overflow:hidden;min-height:0;display:block;aspect-ratio:8 / 3}.preview{isolation:isolate;position:relative}
 /* Preview-only arrival reveal: never applied to rendered video/export frames. */
@@ -145,7 +145,7 @@ body.studio-tour-open{overflow:hidden}
 <input id="customthemeimportfile" type="file" accept=".json,application/json" hidden>
 <div id="customthemestatus" class="small" aria-live="polite" style="margin-top:8px"></div>
 </details><label><input id="betagraphics" type="checkbox" style="width:auto;margin-right:8px"> Theme-specific HUD graphics</label><details class="element-custom"><summary>Customise theme colours</summary><div class="two"><div><label>Primary colour</label><input id="hudprimary" type="color" value="#ffffff"></div><div><label>Accent colour</label><input id="hudaccent" type="color" value="#d7e0e8"></div></div><label><input id="hudlinktelemetry" type="checkbox" checked style="width:auto;margin-right:8px"> Match telemetry headings and values to theme colours</label><label><input id="hudmotion" type="checkbox" checked style="width:auto;margin-right:8px"> Animate graphics from flight data</label><div class="small">Off keeps graphics stationary, including decorative animations.</div><label><input id="betaglow" type="checkbox" style="width:auto;margin-right:8px"> Soft neon glow</label>
-<div id="legacy-graphic-regions"><label>Show graphic regions</label><div class="two"><label><input id="hudtop" type="checkbox" checked style="width:auto"> Top</label><label><input id="hudcentre" type="checkbox" checked style="width:auto"> Centre</label><label><input id="hudsides" type="checkbox" checked style="width:auto"> Side instruments</label><label><input id="hudbottom" type="checkbox" checked style="width:auto"> Bottom</label></div><div class="small">Hide individual graphic regions without hiding your stick or telemetry elements.</div></div><div id="portrait-graphic-parts" hidden><label>Graphic parts · portrait & landscape</label><div class="two"><label><input id="hudpartframe" type="checkbox" checked style="width:auto"> Frame / side rails</label><label><input id="hudpartcentre" type="checkbox" checked style="width:auto"> Central graphics</label><label><input id="hudpartgrid" type="checkbox" checked style="width:auto"> Horizon / lower graphics</label><label><input id="hudpartaccents" type="checkbox" checked style="width:auto"> Animated accents</label></div><div class="small">Independently show or hide artwork layers. Sticks and telemetry are unaffected.</div></div><div id="f16hudextras" hidden><details class="element-custom"><summary>F-16 HUD telemetry</summary><div class="two"><label><input id="f16link" type="checkbox" checked style="width:auto"> Link / satellites</label><label><input id="f16nav" type="checkbox" checked style="width:auto"> Home / trip</label><label><input id="f16power" type="checkbox" checked style="width:auto"> Power history</label><label><input id="f16route" type="checkbox" checked style="width:auto"> GPS breadcrumb</label></div><div class="small">F-16-inspired flight symbology for video. GPS speed and track are not airspeed or aircraft heading. Missing sensors are omitted; disable a group to use the individual telemetry widgets instead.</div></details></div><label>Graphics opacity</label><input id="hudopacity" type="range" min="0" max="100" value="100"><button type="button" id="resettheme">Reset colours to theme</button></details><details class="element-custom"><summary>Graphics movement · source & strength</summary><label for="hudmotionsource">Quad movement source</label><select id="hudmotionsource"><option value="auto">Auto · IMU first, sticks as fallback</option><option value="imu">Recorded IMU / attitude only</option><option value="sticks">Estimate from stick movements</option><option value="off">No movement (keep decorative animations)</option></select>
+<div id="legacy-graphic-regions"><label>Show graphic regions</label><div class="two"><label><input id="hudtop" type="checkbox" checked style="width:auto"> Top</label><label><input id="hudcentre" type="checkbox" checked style="width:auto"> Centre</label><label><input id="hudsides" type="checkbox" checked style="width:auto"> Side instruments</label><label><input id="hudbottom" type="checkbox" checked style="width:auto"> Bottom</label></div><div class="small">Hide individual graphic regions without hiding your stick or telemetry elements.</div></div><div id="portrait-graphic-parts" hidden><label>Graphic parts · portrait & landscape</label><div class="two"><label><input id="hudpartframe" type="checkbox" checked style="width:auto"> Frame / side rails</label><label><input id="hudpartcentre" type="checkbox" checked style="width:auto"> Central graphics</label><label><input id="hudpartgrid" type="checkbox" checked style="width:auto"> Horizon / lower graphics</label><label><input id="hudpartaccents" type="checkbox" checked style="width:auto"> Animated accents</label></div><div class="small">Independently show or hide artwork layers. Sticks and telemetry are unaffected.</div></div><div id="f16hudextras" hidden><details class="element-custom"><summary>F-16 HUD telemetry</summary><div class="two"><label><input id="f16link" type="checkbox" checked style="width:auto"> Link / satellites</label><label><input id="f16nav" type="checkbox" checked style="width:auto"> Home / trip</label><label><input id="f16power" type="checkbox" checked style="width:auto"> Power history</label><label><input id="f16route" type="checkbox" checked style="width:auto"> GPS breadcrumb</label></div><label for="f16smoothing">HUD movement smoothing <output id="f16smoothvalue">40%</output></label><input id="f16smoothing" type="range" min="0" max="100" value="40"><div class="two"><label>Speed source<select id="f16speedsource"><option value="auto">Auto · 3D / ground</option><option value="ground">Ground speed</option><option value="air">Logged airspeed</option></select></label><label>Altitude source<select id="f16altsource"><option value="auto">Auto · GPS / baro</option><option value="gps">GPS</option><option value="baro">Barometric</option></select></label></div><details class="element-custom"><summary>Individual HUD instruments</summary><div class="two"><label><input id="f16show-heading" type="checkbox" checked style="width:auto"> Heading scale</label><label><input id="f16show-steering" type="checkbox" checked style="width:auto"> Home steering cue</label><label><input id="f16show-bank" type="checkbox" checked style="width:auto"> Bank angle</label><label><input id="f16show-ladder" type="checkbox" checked style="width:auto"> Pitch ladder</label><label><input id="f16show-datum" type="checkbox" checked style="width:auto"> Aircraft datum</label><label><input id="f16show-fpm" type="checkbox" checked style="width:auto"> Flight path marker</label><label><input id="f16show-speed" type="checkbox" checked style="width:auto"> Speed tape</label><label><input id="f16show-gpsspeed" type="checkbox" checked style="width:auto"> GPS speed</label><label><input id="f16show-airspeed" type="checkbox" checked style="width:auto"> Airspeed</label><label><input id="f16show-alt" type="checkbox" checked style="width:auto"> Altitude tape</label><label><input id="f16show-vertical" type="checkbox" checked style="width:auto"> Vertical speed</label><label><input id="f16show-verticaltrend" type="checkbox" checked style="width:auto"> Climb / descent cue</label><label><input id="f16show-throttle" type="checkbox" checked style="width:auto"> Throttle</label><label><input id="f16show-g" type="checkbox" checked style="width:auto"> G load</label><label><input id="f16show-peak" type="checkbox" checked style="width:auto"> Peak G</label><label><input id="f16show-aoa" type="checkbox" checked style="width:auto"> Angle of attack</label><label><input id="f16show-mach" type="checkbox" checked style="width:auto"> Mach</label><label><input id="f16show-radar" type="checkbox" checked style="width:auto"> Range / radar altitude</label><label><input id="f16show-radarstatus" type="checkbox" checked style="width:auto"> Radar status</label><label><input id="f16show-lq" type="checkbox" checked style="width:auto"> RX link quality</label><label><input id="f16show-vtx" type="checkbox" checked style="width:auto"> VTX bitrate</label><label><input id="f16show-sats" type="checkbox" checked style="width:auto"> Satellites</label><label><input id="f16show-mode" type="checkbox" checked style="width:auto"> Flight mode</label><label><input id="f16show-waypoint" type="checkbox" checked style="width:auto"> Waypoint</label><label><input id="f16show-home" type="checkbox" checked style="width:auto"> Home distance</label><label><input id="f16show-trip" type="checkbox" checked style="width:auto"> Trip distance</label><label><input id="f16show-homearrow" type="checkbox" checked style="width:auto"> Home bearing</label><label><input id="f16show-cell" type="checkbox" checked style="width:auto"> Cell voltage</label><label><input id="f16show-amps" type="checkbox" checked style="width:auto"> Current</label><label><input id="f16show-powergraph" type="checkbox" checked style="width:auto"> Voltage graph</label><label><input id="f16show-route" type="checkbox" checked style="width:auto"> GPS trail</label></div><div class="two"><button type="button" id="f16showall">Show all</button><button type="button" id="f16resetpositions">Reset positions</button></div><div class="small">Click an instrument in the preview to move, resize or hide it. Restore hidden instruments here. Unavailable telemetry is not fabricated.</div></details><div class="small">F-16-inspired flight symbology for video. GPS speed and track are not airspeed or aircraft heading. Missing sensors are omitted; disable a group to use the individual telemetry widgets instead.</div></details></div><label>Graphics opacity</label><input id="hudopacity" type="range" min="0" max="100" value="100"><button type="button" id="resettheme">Reset colours to theme</button></details><details class="element-custom"><summary>Graphics movement · source & strength</summary><label for="hudmotionsource">Quad movement source</label><select id="hudmotionsource"><option value="auto">Auto · IMU first, sticks as fallback</option><option value="imu">Recorded IMU / attitude only</option><option value="sticks">Estimate from stick movements</option><option value="off">No movement (keep decorative animations)</option></select>
 <label for="hudattitudesmoothing">Recorded attitude smoothing</label><select id="hudattitudesmoothing"><option value="0">Off (raw attitude)</option><option value="20">Light · 20 ms</option><option value="40" selected>Medium · 40 ms (recommended)</option><option value="70">Strong · 70 ms</option><option value="110">Maximum · 110 ms</option></select><div class="small">Smooths only the moving HUD graphics when recorded IMU attitude is used; stick pointers remain unchanged. Live preview and exports use identical motion.</div><label for="hudsticksmoothing">Stick-based movement smoothing <output id="hudsticksmoothingvalue" for="hudsticksmoothing">65%</output></label><input id="hudsticksmoothing" type="range" min="0" max="100" step="5" value="65"><div class="small">Smooths estimated HUD motion only; the stick pointers and recorded IMU attitude stay responsive.</div><label><input id="hudmoveelements" type="checkbox" style="width:auto;margin-right:8px"> Move overlay elements with graphics</label><div class="small">Apply the same roll/pitch parallax to sticks, telemetry and the quad visualiser. Uncheck to keep them fixed.</div><label for="hudmotionstrength">Movement strength <output id="hudmotionstrengthvalue" for="hudmotionstrength">100%</output></label><input id="hudmotionstrength" type="range" min="0" max="200" step="5" value="100"><label><input id="hudlocklayers" type="checkbox" style="width:auto;margin-right:8px"> Lock graphic movement together</label><div class="small">Move all visible graphic parts as one complete artwork using the original shared movement. Uncheck for independent layer movement. Military Green keeps its own flight HUD behaviour.</div>
 <div class="small" id="hudmotionsourcestatus">Auto uses recorded attitude when available. Stick motion is an approximation, not a flight-attitude measurement.</div></details><label>Visor curvature</label><input id="betacurve" type="range" min="0" max="80" value="0"><div class="small">Centre-inward visor bow; zero disables curvature.</div><label>Perspective depth</label><input id="betaperspective" type="range" min="0" max="80" value="0"><div class="small">Perspective compression at the centre of the visor, rather than at its edges.</div><div class="small">Themes, graphics and curvature are independent; turn off individual effects as needed.</div></div></details><details class="advanced"><summary>Layout grid &amp; snapping</summary><label><input type="checkbox" id="snapgrid" checked style="width:auto;margin-right:8px"> Snap elements to grid</label><label>Grid spacing</label><select id="gridspacing"><option value="8">8 divisions (coarse)</option><option value="16">16 divisions</option><option value="24">24 divisions</option><option value="32" selected>32 divisions (fine)</option><option value="48">48 divisions</option><option value="64">64 divisions</option><option value="96">96 divisions</option><option value="128">128 divisions (ultra fine)</option></select><label><input type="checkbox" id="showguides" style="width:auto;margin-right:8px"> Show preview alignment guides &amp; rulers</label><label><input type="checkbox" id="mirrorsticks" style="width:auto;margin-right:8px"> Keep stick positions symmetrical</label><div class="small" style="margin-top:8px">The grid snaps to the exact centre on both axes. Optional rulers, centre lines and guides appear only in the preview, never in PNG or video exports.</div></details><details class="advanced"><summary>Quad attitude visualiser</summary><label><input id="quadshow" type="checkbox" style="width:auto;margin-right:8px"> Show quad model</label><label>Quad model</label><select id="quadmodel"><option value="freestyle">5-inch freestyle X</option><option value="simple">Simple schematic</option></select><label>Quad size</label><input id="quadscale" type="range" min="30" max="250" value="75"><div class="two"><div><label>Arm colour</label><input id="quadarm" type="color" value="#eaf7ff"></div><div><label>Front motors</label><input id="quadfront" type="color" value="#73e1da"></div><div><label>Rear motors</label><input id="quadrear" type="color" value="#ffb469"></div><div><label>Body colour</label><input id="quadbody" type="color" value="#dbe8f8"></div></div><label>Quad opacity</label><input id="quadopacity" type="range" min="10" max="100" value="100"><label>Line thickness</label><input id="quadline" type="range" min="30" max="250" value="100"><label><input id="quadmotors" type="checkbox" checked style="width:auto"> Show motor discs</label><label><input id="quadnose" type="checkbox" checked style="width:auto"> Show front direction</label><div class="small">Drag to reposition. Uses Betaflight Blackbox Explorer computed heading fields (radians) when available. Otherwise shows an illustrative animation; GPS altitude is unrelated.</div></details><details class="advanced"><summary>Stick overlay layout</summary><div class="small">Move the whole stick overlays by dragging them in the preview; use the resize handles to change the overlay size. The sliders below change only the moving pointers.</div><details class="element-custom"><summary>Customise stick colours &amp; opacity</summary><div class="two"><div><label>Left stick colour</label><input id="stickquickleft" type="color" value="#ffffff"></div><div><label>Right stick colour</label><input id="stickquickright" type="color" value="#ffffff"></div></div><label>Overall overlay opacity (quick control)</label><input id="stickquickopacity" type="range" min="10" max="100" value="68"></details><label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input id="linksticksizes" type="checkbox" checked style="width:auto;margin:0"> Resize both pointers together</label><div class="two"><div><label><input id="leftstickshow" type="checkbox" checked style="width:auto"> Show left stick</label><label>Left pointer size</label><input id="leftstickscale" type="range" min="20" max="250" value="100"></div><div><label><input id="rightstickshow" type="checkbox" checked style="width:auto"> Show right stick</label><label>Right pointer size</label><input id="rightstickscale" type="range" min="20" max="250" value="100"></div></div></details><details class="advanced"><summary>Advanced appearance &amp; effects</summary><div class="sectiontitle">Appearance</div><div><label>Overlay opacity</label><input id="opacity" type="range" min="0" max="100" value="100"></div><div class="two"><div><label>Left stick dot</label><input id="leftcolor" type="color" value="#55e9dc"></div><div><label>Right stick dot</label><input id="rightcolor" type="color" value="#bba1ff"></div></div><div class="two"><div><label>Stick background colour</label><input id="stickbg" type="color" value="#000000"></div><div><label>Stick background opacity</label><input id="stickbgopacity" type="range" min="0" max="100" value="50"></div></div><div class="two"><div><label>Pointer shape</label><select id="pointershape"><option value="circle">Circle</option><option value="ring">Ring</option><option value="diamond">Diamond</option><option value="square">Square</option><option value="cross">Crosshair</option><option value="triangle">Triangle</option><option value="star">Star</option><option value="hexagon">Hexagon</option><option value="plus">Plus</option><option value="target">Target</option><option value="tactical">Military reticle</option><option value="radar">Radar</option><option value="chevron">Tactical chevron</option><option value="energy">Neon energy ring</option><option value="neonhex">Neon hex target</option><option value="precision">Clean precision dot</option><option value="finecross">Fine crosshair</option><option value="sq">SQ</option><option value="karen">Karen (rage)</option><option value="custom">Custom image</option></select></div><div><label>Overall pointer size (both sides)</label><input id="pointersize" type="range" min="40" max="200" value="100"></div></div><div style="margin:12px 0"><label for="radiomode">Stick display (TEST)</label><select id="radiomode"><option value="boxes">Stick boxes</option><option value="v12">V12 Max radio</option><option value="x18rs">FrSky X18RS</option><option value="gx10">RadioMaster GX10</option><option value="v15">HelloRadioSky V15</option><option value="oxbot">OXBOT</option><option value="t15duo">T15 Duo</option><option value="t15pro">T15 Pro</option></select><div id="radiotipcontrols" style="margin-top:10px"><label style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><input type="checkbox" id="radiotipglow" style="width:auto"> Light up stick ends</label><div><label for="radiotipcolor">Glow colour</label><input id="radiotipcolor" type="color" value="#66eaff"></div></div></div>
 <details class="element-custom" id="reactive-sticks-panel" style="margin-top:12px">
@@ -1098,9 +1098,18 @@ function drawTelemetry(t,w,h,curvePass=null){if(!telemetryRows.length&&!binaryMo
  ctx.restore()}ctx.restore()}
 // Visual-only edit affordance: top layer is outside canvas and never included in exports.
 let selectedOverlay=null,overlayHandleDrag=null;
+const f16PartNames={"heading":"Heading scale","steering":"Home steering cue","bank":"Bank angle","ladder":"Pitch ladder","datum":"Aircraft datum","fpm":"Flight path marker","speed":"Speed tape","gpsspeed":"GPS speed","airspeed":"Airspeed","alt":"Altitude tape","vertical":"Vertical speed","verticaltrend":"Climb / descent cue","throttle":"Throttle","g":"G load","peak":"Peak G","aoa":"Angle of attack","mach":"Mach","radar":"Range / radar altitude","radarstatus":"Radar status","lq":"RX link quality","vtx":"VTX bitrate","sats":"Satellites","mode":"Flight mode","waypoint":"Waypoint","home":"Home distance","trip":"Trip distance","homearrow":"Home bearing","cell":"Cell voltage","amps":"Current","powergraph":"Voltage graph","route":"GPS trail"};
+const f16HitBounds=new Map();
+let f16Layout={},f16Drag=null,f16AccCalibration=null,f16PeakCache=null;
+function f16PartVisible(id){return $('f16show-'+id)?.checked!==false}
+function f16PartSettings(id){const format=$('canvasformat').value;return ((f16Layout[format]??={})[id]??={dx:0,dy:0,scale:1})}
+function f16RawPointer(e){const r=canvas.getBoundingClientRect();return [(e.clientX-r.left)/Math.max(1,r.width),(e.clientY-r.top)/Math.max(1,r.height)]}
+function f16HideSelected(){if(selectedOverlay?.kind!=='f16')return;const el=$('f16show-'+selectedOverlay.index);if(el)el.checked=false;selectedOverlay=null;hoveredOverlay=null;update();drawEditingOutline()}
+
 let hoveredOverlay=null,draggedFlightTimer=false,flightTimerResizing=false,flightTimerGrabX=0,flightTimerGrabY=0,draggedPackGauge=false,packGaugeResize=false,packGaugeGrabX=0,packGaugeGrabY=0,draggedAviation=null,aviationResizing=false,aviationOffsetX=0,aviationOffsetY=0;
 function editingBounds(kind,index,item){
  const w=canvas.width,h=canvas.height;
+ if(kind==='f16')return f16HitBounds.get(index)||null;
  if(kind==='customimage'){
   if(!customOverlayImage||!$('customimagevisible').checked)return null;
   const width=w*Math.max(.01,Math.min(1,(Number($('customimagewidth').value)||20)/100));
@@ -1143,7 +1152,7 @@ function drawEditingOutline(){
  border.classList.toggle('selection-pinned',!!selectedOverlay);
  const base=editingBounds(active.kind,active.index,active.item);
  if(!base){border.style.display='none';return}
- const bounds=motionOutlineBounds(base);
+ const bounds=active.kind==='f16'?base:motionOutlineBounds(base);
  const visibleWidth=canvas.clientWidth,visibleHeight=canvas.clientHeight;
  if(!visibleWidth||!visibleHeight){border.style.display='none';return}
  const px=bounds.x/canvas.width*visibleWidth,py=bounds.y/canvas.height*visibleHeight;
@@ -1152,14 +1161,15 @@ function drawEditingOutline(){
  border.style.display='block';border.style.left=(px-inset)+'px';border.style.top=(py-inset)+'px';
  border.style.width=(Math.max(18,pw)+inset*2)+'px';border.style.height=(Math.max(18,ph)+inset*2)+'px';
  $('elementselectionlabel').textContent=active.label||'Element';
+ if($('f16hidehandle')){const hide=$('f16hidehandle');hide.style.display=selectedOverlay?.kind==='f16'?'block':'none';hide.style.top=py<36?'2px':'-29px'}
 }
-function locateEditable(x,y){
+function locateEditable(x,y,rawX=x,rawY=y){
  const w=canvas.width,h=canvas.height;
  const choices=[];
  if($('radiomode')?.value!=='boxes')choices.push({kind:'radio',label:'Radio overlay'});
  else for(let i=0;i<2;i++)if(stickLayout[i].visible)choices.push({kind:'stick',index:i,item:stickLayout[i],label:(i===0?'Left':'Right')+' stick'});
  if($('quadshow').checked)choices.push({kind:'quad',item:quadLayout,label:'Quad visualiser'});
- for(const item of telemetryWidgets)if(item.check.checked)choices.push({kind:'telemetry',item,label:item.rename?.value||friendlyTelemetryName(item.name)});
+ for(const item of telemetryWidgets)if(item.check.checked&&!f16IntegratedWidget(item))choices.push({kind:'telemetry',item,label:item.rename?.value||friendlyTelemetryName(item.name)});
  if($('flighttimershow')?.checked)choices.push({kind:'flighttimer',label:'Armed flight timer'});
  if($('warningsshow')?.checked)choices.push({kind:'warnings',label:'Warnings'});
  if($('packgaugeshow')?.checked)choices.push({kind:'packgauge',label:'Aircraft battery pack'});
@@ -1171,9 +1181,24 @@ function locateEditable(x,y){
   const padding=Math.max(8,w*.007);
   if(x*w>=b.x-padding&&x*w<=b.x+b.w+padding&&y*h>=b.y-padding&&y*h<=b.y+b.h+padding)return candidate;
  }
+ const candidates=[...f16HitBounds].filter(([id,b])=>rawX*w>=b.x-5&&rawX*w<=b.x+b.w+5&&rawY*h>=b.y-5&&rawY*h<=b.y+b.h+5).sort((a,b)=>a[1].w*a[1].h-b[1].w*b[1].h);
+ if(candidates.length){const id=candidates[0][0];return {kind:'f16',index:id,label:f16PartNames[id]}}
  return null;
 }
-
+canvas.addEventListener('pointerdown',e=>{
+ if(recording||selectedOverlay?.kind!=='f16')return;
+ const id=selectedOverlay.index,b=f16HitBounds.get(id);if(!b)return;
+ const [x,y]=f16RawPointer(e),p=f16PartSettings(id);
+ f16Drag={id,x,y,dx:p.dx,dy:p.dy,ux:b.unitX,uy:b.unitY};
+ canvas.setPointerCapture(e.pointerId);e.preventDefault();e.stopImmediatePropagation();
+},true);
+canvas.addEventListener('pointermove',e=>{
+ if(!f16Drag)return;const d=f16Drag,[x,y]=f16RawPointer(e),p=f16PartSettings(d.id);
+ p.dx=clamp(d.dx+(x-d.x)*canvas.width/Math.max(1,d.ux),-1,1);
+ p.dy=clamp(d.dy+(y-d.y)*canvas.height/Math.max(1,d.uy),-1,1);
+ draw(time);drawEditingOutline();e.stopImmediatePropagation();
+},true);
+for(const event of ['pointerup','pointercancel'])canvas.addEventListener(event,e=>{if(!f16Drag)return;f16Drag=null;drawEditingOutline();e.stopImmediatePropagation()},true);
 let warningDrag=null;
 canvas.addEventListener('pointerdown',e=>{
  if(recording||!$('warningsshow')?.checked)return;
@@ -1291,9 +1316,9 @@ for(const eventName of ['pointerup','pointercancel'])canvas.addEventListener(eve
 },true);
 canvas.addEventListener('pointermove',e=>{
  if(recording)return;
- if(!draggedQuad&&draggedStick===null&&!draggedTelemetry&&!draggedFlightTimer&&!draggedPackGauge&&!draggedAviation&&!overlayHandleDrag){
+ if(!f16Drag&&!draggedQuad&&draggedStick===null&&!draggedTelemetry&&!draggedFlightTimer&&!draggedPackGauge&&!draggedAviation&&!overlayHandleDrag){
   const [x,y]=elementPointerCoordinates(e);
-  hoveredOverlay=locateEditable(x,y);
+  hoveredOverlay=locateEditable(x,y,...f16RawPointer(e));
   canvas.style.cursor=hoveredOverlay?'move':'default';
  }
  drawEditingOutline();
@@ -1310,7 +1335,7 @@ canvas.addEventListener('pointerdown',e=>{
 $('previewframe').addEventListener('pointerdown',e=>{
  if(recording||overlayHandleDrag||e.target!==canvas)return;
  const [x,y]=elementPointerCoordinates(e);
- selectedOverlay=locateEditable(x,y);
+ selectedOverlay=locateEditable(x,y,...f16RawPointer(e));hoveredOverlay=selectedOverlay;
  drawEditingOutline();
 },true);
 canvas.addEventListener('pointerup',()=>{drawEditingOutline()});
@@ -1322,6 +1347,9 @@ canvas.addEventListener('pointerleave',()=>{if(!draggedQuad&&draggedStick===null
  const grip=document.createElement('div');grip.className='overlay-corner-handle';
  grip.title='Drag to resize selected element';grip.setAttribute('role','button');
  grip.setAttribute('aria-label','Resize selected element');grip.tabIndex=0;border.append(grip);
+ const hide=document.createElement('button');hide.id='f16hidehandle';hide.type='button';hide.textContent='Hide';
+ hide.style.cssText='display:none;position:absolute;top:-29px;right:0;pointer-events:auto;padding:3px 8px;font-size:11px;line-height:16px;width:auto;background:#17202c;color:#fff;border:1px solid #8395a7;border-radius:4px;cursor:pointer;white-space:nowrap';
+ hide.addEventListener('pointerdown',e=>e.stopPropagation());hide.addEventListener('click',e=>{e.stopPropagation();f16HideSelected()});border.append(hide);
  grip.addEventListener('pointerdown',e=>{
   if(!selectedOverlay||recording)return;
   e.preventDefault();e.stopPropagation();
@@ -1331,7 +1359,7 @@ canvas.addEventListener('pointerleave',()=>{if(!draggedQuad&&draggedStick===null
   overlayHandleDrag={kind,index:selectedOverlay.index,item:selectedOverlay.item,
    width:b.w,height:b.h,startX:e.clientX,startY:e.clientY,
    canvasWidth:canvas.width,canvasHeight:canvas.height,viewW:rect.width,viewH:rect.height,
-   startingSize:kind==='warnings'?Number($('warningssize').value):kind==='customimage'?Number($('customimagewidth').value):kind==='stick'?selectedOverlay.item.scale:kind==='quad'?quadLayout.scale:kind==='telemetry'?Number(selectedOverlay.item.size.value):kind==='flighttimer'?Number($('flighttimersize').value):kind==='packgauge'?Number($('packgaugesize').value):Number($('av'+kind.slice(2)+'size').value)};
+   startingSize:kind==='f16'?f16PartSettings(selectedOverlay.index).scale:kind==='radio'?radioLayout.scale:kind==='warnings'?Number($('warningssize').value):kind==='customimage'?Number($('customimagewidth').value):kind==='stick'?selectedOverlay.item.scale:kind==='quad'?quadLayout.scale:kind==='telemetry'?Number(selectedOverlay.item.size.value):kind==='flighttimer'?Number($('flighttimersize').value):kind==='packgauge'?Number($('packgaugesize').value):Number($('av'+kind.slice(2)+'size').value)};
   grip.setPointerCapture(e.pointerId);
  });
  grip.addEventListener('pointermove',e=>{
@@ -1341,7 +1369,9 @@ canvas.addEventListener('pointerleave',()=>{if(!draggedQuad&&draggedStick===null
   const dy=(e.clientY-d.startY)*d.canvasHeight/Math.max(1,d.viewH);
   const factor=Math.max((d.width+dx)/Math.max(1,d.width),(d.height+dy)/Math.max(1,d.height));
   const value=d.startingSize*factor;
-  if(d.kind==='warnings')$('warningssize').value=Math.round(clamp(value,50,200));
+  if(d.kind==='f16')f16PartSettings(d.index).scale=clamp(value,.35,3);
+  else if(d.kind==='radio')radioLayout.scale=clamp(value,.2,2.5);
+  else if(d.kind==='warnings')$('warningssize').value=Math.round(clamp(value,50,200));
   else if(d.kind==='customimage')$('customimagewidth').value=Math.round(clamp(value,1,100));
   else if(d.kind==='stick'){
    d.item.scale=clamp(value,.2,2.5);
@@ -1383,7 +1413,7 @@ canvas.addEventListener('pointerdown',e=>{
  if(recording||draggedStick!==null||draggedQuad)return;
  const [x,y]=elementPointerCoordinates(e);
  for(const item of [...telemetryWidgets].reverse()){
-  if(!item.check.checked)continue;
+  if(!item.check.checked||f16IntegratedWidget(item))continue;
   const v=telemetryAt(clamp(time-(+$('lead').value||0),0,duration),item.i);
   if(v===null)continue;
   const m=telemetryMetrics(item,v,canvas.width);
@@ -1802,7 +1832,7 @@ function radioBounds(w,h){
  return {x:radioLayout.x*w-rw/2,y:radioLayout.y*h-rh/2,w:rw,h:rh};
 }
 
-function draw(t){const [w,h]=$('size').value.split('x').map(Number);const frame=$('previewframe');if(frame){frame.style.aspectRatio=w+'/'+h;frame.classList.toggle('portrait-preview',['9:16','3:4'].includes($('canvasformat').value));document.body.classList.toggle('studio-portrait',['9:16','3:4'].includes($('canvasformat').value))}if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}ctx.clearRect(0,0,w,h);if(recording&&$('videoformat').value==='mp4'){ctx.fillStyle=$('bgcolor').value;ctx.fillRect(0,0,w,h)}ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';const lead=+$('lead').value||0,tail=+$('tail').value||0;const total=lead+duration+tail;const fadeIn=Math.max(0,+$('fadein').value||0),fadeOut=Math.max(0,+$('fadeout').value||0);let alpha=1;if(fadeIn)alpha=Math.min(alpha,t/fadeIn);if(fadeOut)alpha=Math.min(alpha,(total-t)/fadeOut);ctx.globalAlpha=1;const active=t>=lead&&t<=lead+duration;const [roll,pitch,yaw,throttle]=getSample(clamp(t-lead,0,duration));const positions=[[clamp(( $('reverseyaw').checked?1:-1)*yaw/500),clamp(($('reversethrottle').checked?-1:1)*(throttle>=1000?(throttle-1500)/500:(throttle-500)/500))],[clamp(($('reverseroll').checked?-1:1)*roll/500),clamp(($('reversepitch').checked?-1:1)*pitch/500)]];const baseSide=$('canvasformat').value==='sticks'?Math.min(h*.82,w*.38):Math.min(h*.28,w*.22);const blendOpacity=value=>value;
+function draw(t){f16HitBounds.clear();const [w,h]=$('size').value.split('x').map(Number);const frame=$('previewframe');if(frame){frame.style.aspectRatio=w+'/'+h;frame.classList.toggle('portrait-preview',['9:16','3:4'].includes($('canvasformat').value));document.body.classList.toggle('studio-portrait',['9:16','3:4'].includes($('canvasformat').value))}if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}ctx.clearRect(0,0,w,h);if(recording&&$('videoformat').value==='mp4'){ctx.fillStyle=$('bgcolor').value;ctx.fillRect(0,0,w,h)}ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';const lead=+$('lead').value||0,tail=+$('tail').value||0;const total=lead+duration+tail;const fadeIn=Math.max(0,+$('fadein').value||0),fadeOut=Math.max(0,+$('fadeout').value||0);let alpha=1;if(fadeIn)alpha=Math.min(alpha,t/fadeIn);if(fadeOut)alpha=Math.min(alpha,(total-t)/fadeOut);ctx.globalAlpha=1;const active=t>=lead&&t<=lead+duration;const [roll,pitch,yaw,throttle]=getSample(clamp(t-lead,0,duration));const positions=[[clamp(( $('reverseyaw').checked?1:-1)*yaw/500),clamp(($('reversethrottle').checked?-1:1)*(throttle>=1000?(throttle-1500)/500:(throttle-500)/500))],[clamp(($('reverseroll').checked?-1:1)*roll/500),clamp(($('reversepitch').checked?-1:1)*pitch/500)]];const baseSide=$('canvasformat').value==='sticks'?Math.min(h*.82,w*.38):Math.min(h*.28,w*.22);const blendOpacity=value=>value;
  const sqState=$('pointershape').value==='sq'?sqReactionState(t,lead,active):null;
  const opacity=blendOpacity(Number($('opacity').value)/100),background=rgb($('stickbg').value),bgAlpha=blendOpacity(Number($('stickbgopacity').value)/100),shape=$('pointershape').value,trail=$('trailstyle').value,trailSeconds=(+$('traillength').value)/100,pointSize=(+$('pointersize').value)/100,trailColor=(themeStickAppearance()?.trail||$('trailcolor').value),trailOpacity=blendOpacity(Number($('trailopacity').value)/100),outlineColor=(themeStickAppearance()?.outline||$('outlinecolor').value),outlineOpacity=blendOpacity(Number($('outlineopacity').value)/100),outlineWidth=(+$('outlinewidth').value)/100,crossColor=(themeStickAppearance()?.cross||$('crosscolor').value),crossOpacity=blendOpacity(Number($('crossopacity').value)/100),crossWidth=(+$('crosswidth').value)/100,outlineShape=$('outlineshape').value,crossStyle=$('crossstyle').value,trailWidth=(+$('trailwidth').value)/100;
 let customMaskImage=null,customMaskPixels=null;
@@ -2163,7 +2193,7 @@ function captureUserPreset(){
   if(el.type==='file'||['userpresets','telemetrysearch','scrub'].includes(el.id))continue;
   controls[el.id]=el.type==='checkbox'?el.checked:el.value;
  }
- return {controls,customTheme:controls.betatheme==='custom'?captureCustomTheme():null,customImage:customImageDataURL||null,sticks:stickLayout.map(x=>({...x})),quad:{...quadLayout},
+ return {controls,customTheme:controls.betatheme==='custom'?captureCustomTheme():null,customImage:customImageDataURL||null,sticks:stickLayout.map(x=>({...x})),quad:{...quadLayout},f16Layout:JSON.parse(JSON.stringify(f16Layout)),
  widgets:telemetryWidgets.map(x=>({name:x.name,x:x.x,y:x.y,alignRight:!!x.alignRight,centeredArrow:!!x.centeredArrow,enabled:x.check.checked,
  controls:Object.fromEntries(['rename','showLabel','labelColor','valueColor','size','font','unit','output','decimals','iconSelect','curveToggle','cellCount','cellMode','cellColour','relative','arrowMode','smoothing'].filter(k=>x[k]).map(k=>[k,x[k].type==='checkbox'?x[k].checked:x[k].value])),userLabelColour:!!x.userLabelColour,userValueColour:!!x.userValueColour,userCellColour:!!x.userCellColour}))};
 }
@@ -2190,6 +2220,7 @@ function applyUserPreset(p,name){
  if(!Object.prototype.hasOwnProperty.call(p.controls||{},'linksticksizes'))$('linksticksizes').checked=true;
  if($('linksticksizes').checked)setStickSize(0,stickLayout[0].pointerScale??1);
  if(p.quad)Object.assign(quadLayout,p.quad);
+ f16Layout={};for(const [format,parts] of Object.entries(p.f16Layout||{})){if(!['16:9','4:3','9:16','3:4'].includes(format)||!parts||typeof parts!=='object')continue;for(const [id,v] of Object.entries(parts)){if(!Object.hasOwn(f16PartNames,id)||!v)continue;(f16Layout[format]??={})[id]={dx:clamp(Number(v.dx)||0,-1,1),dy:clamp(Number(v.dy)||0,-1,1),scale:clamp(Number(v.scale)||1,.35,3)}}}
  // Images stored inside small preset JSON files can be restored without
  // requiring another upload. Legacy presets without an image stay compatible.
  if(typeof p.customImage==='string'&&/^data:image\/(png|jpeg|webp|avif);base64,/i.test(p.customImage)){
@@ -2363,7 +2394,7 @@ function initialLogPreviewTime(){
  const start=lead+Math.max(.3,fade+.1);
  return Math.min(Math.max(0,totalTime()-.01),start);
 }
-function openFlight(number){clearCameraAutoSync();clearGoProSync();djiVideoInfo=null;djiVideoFile=null;djiAutoMatch=null;djiMatchSource=null;$('djiautoexport').checked=false;$('djivideo').value='';djiTimingReport='';$('djimotionresult').textContent='';demoMode=false;binaryFlightEvents=[];$('demo').disabled=true;$('demo').textContent='▶ Preview demo (no log)';const info=loadBinary(binaryBuffer,number);flightCount=info.count;duration=info.duration;binaryFlightEvents=getBinaryEvents();setTelemetry(getBinaryFields(),[]);exportDebug('Recorded Blackbox events: '+JSON.stringify(binaryFlightEvents.filter(e=>e.kind==='disarm'||e.kind==='flight_mode').slice(0,40)));time=initialLogPreviewTime();playing=false;$('play').textContent='▶ Play';$('video').disabled=false;$('flightinfo').textContent='Flight '+number+' of '+flightCount+' · '+duration.toFixed(1)+' seconds';$('status').textContent='Loaded flight '+number+' of '+flightCount+' · '+duration.toFixed(1)+'s';update()}
+function openFlight(number){clearCameraAutoSync();clearGoProSync();djiVideoInfo=null;djiVideoFile=null;djiAutoMatch=null;djiMatchSource=null;$('djiautoexport').checked=false;$('djivideo').value='';djiTimingReport='';$('djimotionresult').textContent='';demoMode=false;binaryFlightEvents=[];$('demo').disabled=true;$('demo').textContent='▶ Preview demo (no log)';const info=loadBinary(binaryBuffer,number);flightCount=info.count;duration=info.duration;f16AccCalibration=f16ReadAccCalibration(binaryBuffer,number,flightCount);f16PeakCache=null;binaryFlightEvents=getBinaryEvents();setTelemetry(getBinaryFields(),[]);exportDebug('Recorded Blackbox events: '+JSON.stringify(binaryFlightEvents.filter(e=>e.kind==='disarm'||e.kind==='flight_mode').slice(0,40)));time=initialLogPreviewTime();playing=false;$('play').textContent='▶ Play';$('video').disabled=false;$('flightinfo').textContent='Flight '+number+' of '+flightCount+' · '+duration.toFixed(1)+' seconds';$('status').textContent='Loaded flight '+number+' of '+flightCount+' · '+duration.toFixed(1)+'s';update()}
 $('file').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;demoMode=false;$('demo').disabled=true;$('demo').textContent='▶ Preview demo (no log)';telemetryRows=[];telemetryNames=[];telemetryWidgets=[];$('telemetryfields').textContent='Reading fields from '+file.name+'...';try{const raw=await file.arrayBuffer();const header=new TextDecoder('latin1').decode(raw.slice(0,256));const blackboxSignature=header.includes('H Product:Blackbox flight data recorder')||header.startsWith('H Product:');binaryMode=/\.(bbl|bfl)$/i.test(file.name)||blackboxSignature;binaryBuffer=null;flightCount=0;$('flightwrap').style.display='none';if(binaryMode){telemetryRows=[];telemetryWidgets=[];binaryBuffer=raw;const info=loadBinary(binaryBuffer,1);flightCount=info.count;const select=$('flight');select.replaceChildren();for(let n=1;n<=flightCount;n++){const option=document.createElement('option');option.value=String(n);option.textContent='Flight '+n;select.append(option)}select.value='1';$('flightwrap').style.display='block';openFlight(1)}else{if(!/\.csv$/i.test(file.name))throw Error('Unrecognized log format: '+file.name+' (header: '+JSON.stringify(header.slice(0,48))+')');{const csv=await file.text();const head=csv.replace(/^\uFEFF/,'').split(/\r?\n/)[0].toLowerCase();if(head.includes('date,')&&head.includes('time,')&&/\b(rud|ail|ele|thr)\b/.test(head))samples=parseEdgeCSV(csv);else{samples=parseCSV(csv);const lines=csv.replace(/^\uFEFF/,'').trim().split(/\r?\n/);const cols=lines[0].split(',').map(x=>x.trim().replace(/^"|"$/g,''));{const timeCol=cols.findIndex(c=>/^(time|time\(us\)|time_us|timestamp)$/i.test(c));const valid=lines.slice(1).map(line=>line.split(',')).filter(row=>{if(timeCol<0)return false;const n=Number(row[timeCol]);return Number.isFinite(n)&&row.length>=cols.length});const first=Number(valid[0]?.[timeCol]||0);const span=Number(valid.at(-1)?.[timeCol]||0)-first;const factor=span>10000?1e-6:1;setTelemetry(cols,valid.map(row=>[(Number(row[timeCol])-first)*factor,...row]));}}}duration=samples.at(-1)[0];time=initialLogPreviewTime();playing=false;$('play').textContent='▶ Play';$('video').disabled=false;$('status').textContent='Loaded '+samples.length.toLocaleString()+' samples · '+duration.toFixed(1)+'s';update()}if(duration>3600)throw Error('Flight exceeds one hour')}catch(err){$('demo').disabled=false;samples=[];binaryMode=false;binaryBuffer=null;flightCount=0;duration=0;telemetryRows=[];telemetryNames=[];telemetryWidgets=[];$('telemetryfields').textContent='No telemetry loaded — import failed. Check the error above.';$('flightwrap').style.display='none';$('video').disabled=true;$('status').textContent='Error opening '+file.name+': '+err.message;update()}});
 $('flight').addEventListener('change',()=>{if(!binaryBuffer)return;try{openFlight(Number($('flight').value))}catch(err){$('video').disabled=true;$('status').textContent='Unable to open selected flight: '+err.message}});
 $('demo').onclick=()=>{if($('demo').disabled)return;if(demoMode){playing=false;$('play').textContent='▶ Play';$('status').textContent='Demo paused';update()}else{startDefaultDemo()}};
@@ -4152,6 +4183,23 @@ refreshCustomThemes();
 const f16Norm=s=>String(s).toLowerCase().replace(/\([^)]*\)/g,'').replace(/[^a-z0-9]/g,'');
 const f16Find=re=>telemetryWidgets.find(v=>re.test(f16Norm(v.name)));
 const f16Read=(item,at)=>{if(!item)return null;const v=telemetryAt(clamp(at,0,duration),item.i);return Number.isFinite(v)?v:null};
+function f16Taps(at){
+ const amount=clamp(Number($('f16smoothing')?.value||0),0,100)/100,span=.85*Math.pow(amount,1.5);
+ return span>0?[[-1,1],[-.5,2],[0,4],[.5,2],[1,1]].map(([d,w])=>[at+d*span,w]):[[at,1]];
+}
+function f16Smooth(read,at,circular=false){
+ const current=read(at);if(!Number.isFinite(current))return null;
+ let sum=0,weights=0,x=0,y=0;
+ for(const [tm,w] of f16Taps(at)){const v=read(tm);if(!Number.isFinite(v))continue;sum+=v*w;weights+=w;if(circular){x+=Math.cos(v)*w;y+=Math.sin(v)*w}}
+ return circular?(Math.hypot(x,y)>.001?Math.atan2(y,x):current):weights?sum/weights:current;
+}
+const f16SmoothRead=(item,at)=>f16Smooth(tm=>f16Read(item,tm),at);
+function f16SmoothAttitude(t,read,circular){
+ const current=read(t);if(!current)return null;
+ const entries=f16Taps(t).map(([tm,w])=>[read(tm),w]).filter(([v])=>v);
+ const mean=k=>{let sum=0,weight=0,x=0,y=0;for(const [v,w] of entries){if(!Number.isFinite(v[k]))continue;sum+=v[k]*w;weight+=w;x+=Math.cos(v[k])*w;y+=Math.sin(v[k])*w}return circular?(Math.hypot(x,y)>.001?Math.atan2(y,x):current[k]):weight?sum/weight:current[k]};
+ return {roll:mean('roll'),pitch:mean('pitch'),source:current.source};
+}
 const f16Wrap=v=>((v%360)+360)%360;
 const f16Delta=(a,b)=>f16Wrap(a-b+180)-180;
 const f16SpeedFactors={cmps:.01,mps:1,kph:1/3.6,mph:.44704,knots:.514444};
@@ -4160,7 +4208,7 @@ const f16Suffix={cmps:'CM/S',mps:'M/S',kph:'KM/H',mph:'MPH',knots:'KT',m:'M',cm:
 const f16Fields=()=>({
  speed:f16Find(/^(gpsspeed|gpsgroundspeed|groundspeed|gpsvelocity|gpsvel|gspd|gpsspeedcmps|gpsspeedmps)$/),
  airspeed:f16Find(/^(airspeed|indicatedairspeed|trueairspeed|airspeedmps|airspeedkph|airspeedknots|ias|tas)$/),
- alt:f16Find(/^(gpsaltitude|gpsalt|gpsaltitudem)$/)||f16Find(/^(baroaltitude|baroalt|altitude|height)$/),
+ alt:$('f16altsource')?.value==='baro'?f16Find(/^(baroaltitude|baroalt|altitude|height)$/):$('f16altsource')?.value==='gps'?f16Find(/^(gpsaltitude|gpsalt|gpsaltitudem)$/):f16Find(/^(gpsaltitude|gpsalt|gpsaltitudem)$/)||f16Find(/^(baroaltitude|baroalt|altitude|height)$/),
  vertical:f16Find(/^(verticalspeed|vspeed|climbrate|climbspeed|verticalspeedmps|vspeedmps)$/),
  track:f16Find(/^(gpsgroundcourse|gpscourse|groundcourse|gpstrack|gpsheading)$/),
  distance:f16Find(/^(homedistance|gpsdistancehome|distancehome|disttohome|homedist)$/),
@@ -4184,8 +4232,8 @@ const f16Fields=()=>({
  lat:f16Find(/^(gpslatitude|gpslat|gpscoord0|latitude)$/),
  lon:f16Find(/^(gpslongitude|gpslon|gpslong|gpscoord1|longitude)$/)
 });
-function f16Physical(item,at,factors){
- const v=f16Read(item,at);if(v===null)return null;
+function f16Physical(item,at,factors,smooth=false){
+ const v=smooth?f16SmoothRead(item,at):f16Read(item,at);if(v===null)return null;
  let unit=item?.unit?.value||'raw';
  if(unit==='raw'&&demoMode&&factors===f16SpeedFactors&&f16Norm(item.name)==='gpsspeed')unit='cmps';
  if(unit==='raw'&&(/mps$/.test(f16Norm(item.name))||/\(m\/s\)/i.test(item.name))&&factors===f16SpeedFactors)unit='mps';
@@ -4194,7 +4242,7 @@ function f16Physical(item,at,factors){
 }
 function f16Instrument(item,at,factors,gpsValid=true){
  if(!item||!gpsValid)return null;
- const v=f16Read(item,at);if(v===null)return null;
+ const v=f16SmoothRead(item,at);if(v===null)return null;
  // Respect the existing widget's configured output and takeoff-relative height.
  const parts=telemetryText(item,v),display=Number.parseFloat(parts.value.replace(/,/g,''));
  const unit=item.unit?.value||'raw',out=item.output?.value||'raw';
@@ -4209,7 +4257,7 @@ function f16Instrument(item,at,factors,gpsValid=true){
   const target=factors[out]?out:'kph';numeric=v*.01/factors[target];label=f16Suffix[target];
  }
  return {value:numeric,label,shown:Number.isFinite(numeric)?String(Math.round(numeric)):null,
-  si:f16Physical(item,at,factors),factor:explicit?factors[out]:demoMode&&label!=='RAW'?(factors[out]||factors.kph):null};
+  si:f16Physical(item,at,factors,true),factor:explicit?factors[out]:demoMode&&label!=='RAW'?(factors[out]||factors.kph):null};
 }
 function f16Angle(item,at){
  const raw=f16Read(item,at);if(raw===null)return null;
@@ -4219,25 +4267,49 @@ function f16Angle(item,at){
   unit==='degrees'?1:binaryMode&&/^(gpsgroundcourse|gpscourse|groundcourse|gpstrack|gpsheading)$/.test(n)?.1:1));
 }
 function f16SmoothedAngle(item,at){
- const current=f16Angle(item,at);if(current===null)return null;
- let x=0,y=0;
- for(const [dt,weight] of [[-.15,1],[0,3],[.15,1]]){
-  const a=f16Angle(item,at+dt);if(a===null)continue;
-  const r=a*Math.PI/180;x+=weight*Math.cos(r);y+=weight*Math.sin(r);
- }
- return Math.hypot(x,y)>.001?f16Wrap(Math.atan2(y,x)*180/Math.PI):current;
+ const a=f16Smooth(tm=>{const d=f16Angle(item,tm);return d===null?null:d*Math.PI/180},at,true);
+ return a===null?null:f16Wrap(a*180/Math.PI);
+}
+// The normal load factor is only derived when the selected Blackbox flight
+// carries its own explicit accelerometer calibration (raw counts per G).
+function f16ReadAccCalibration(buffer,flight,count){
+ try{
+  const bytes=new Uint8Array(buffer),magic=new TextEncoder().encode('H Product:Blackbox flight data recorder'),starts=[];
+  for(let i=bytes.indexOf(magic[0]);i!==-1;i=bytes.indexOf(magic[0],i+1)){
+   if(magic.every((v,k)=>bytes[i+k]===v))starts.push(i);
+  }
+  if(starts.length!==count||!starts[flight-1]&&starts[flight-1]!==0)return null;
+  const start=starts[flight-1],end=Math.min(starts[flight]??bytes.length,start+65536);
+  const lines=new TextDecoder().decode(bytes.subarray(start,end)).split(/\r?\n/);
+  for(const line of lines){if(!line.startsWith('H '))break;const m=/^H acc_1G:\s*(\d+)\s*$/.exec(line);if(m&&+m[1]>0)return +m[1]}
+ }catch(_){}
+ return null;
+}
+function f16NormalG(f,at){
+ const direct=f16SmoothRead(f.g,at);if(direct!==null)return direct;
+ if(!binaryMode||!f16AccCalibration)return null;
+ const item=f16Find(/^accsmooth2$/);return item?f16Smooth(tm=>{const v=f16Read(item,tm);return v===null?null:v/f16AccCalibration},at):null;
+}
+function f16PeakG(f,at){
+ const direct=f16Read(f.peak,at);if(direct!==null)return direct;
+ const item=f.g||(binaryMode&&f16AccCalibration?f16Find(/^accsmooth2$/):null);if(!item)return null;
+ const cal=f.g?1:f16AccCalibration,key=[item.i,cal,duration,binaryMode].join('|');
+ if(!f16PeakCache||f16PeakCache.names!==telemetryNames||f16PeakCache.key!==key)f16PeakCache={names:telemetryNames,key,step:Math.max(.05,duration/2500),next:0,values:[],max:-Infinity};
+ const c=f16PeakCache;
+ while(c.next<=at+.00001&&c.next<=duration){const v=f16Read(item,c.next);if(v!==null)c.max=Math.max(c.max,v/cal);c.values.push(c.max);c.next+=c.step}
+ const v=c.values[Math.min(c.values.length-1,Math.floor((at+.00001)/c.step))];return Number.isFinite(v)?v:null;
 }
 function f16GpsValid(fields,at){
  const sats=f16Read(fields.sats,at),fix=f16Read(fields.fix,at);
  return (sats===null||sats>=4)&&(fix===null||fix>0);
 }
 function f16Vertical(fields,at,gpsValid){
- const vertical=f16Physical(fields.vertical,at,f16SpeedFactors);
+ const vertical=f16Physical(fields.vertical,at,f16SpeedFactors,true);
  if(vertical!==null)return vertical;
  if(!fields.alt||(!gpsValid&&/^gps/.test(f16Norm(fields.alt.name))))return null;
  const before=Math.max(0,at-.65),after=Math.min(duration,at+.65);
  if(after-before<.25)return null;
- const a=f16Physical(fields.alt,before,f16DistanceFactors),b=f16Physical(fields.alt,after,f16DistanceFactors);
+ const a=f16Physical(fields.alt,before,f16DistanceFactors,true),b=f16Physical(fields.alt,after,f16DistanceFactors,true);
  return a!==null&&b!==null?(b-a)/(after-before):null;
 }
 function f16Coord(item,at,axis){
@@ -4293,6 +4365,7 @@ function f16Power(fields,at){
 function f16IntegratedWidget(item){
  if(!betaActive()||!$('betagraphics').checked||$('betatheme').value!=='green'||$('canvasformat').value==='sticks')return false;
  const n=f16Norm(item.name);
+ if($('hudsides').checked&&item===f16Fields().airspeed)return true;
  if($('hudsides').checked&&/^(gpsspeed|gpsgroundspeed|groundspeed|gpsvelocity|gpsvel|gspd|gpsspeedcmps|gpsspeedmps|gpsaltitude|gpsalt|gpsaltitudem|baroaltitude|baroalt|altitude|height)$/.test(n)){
   // The selected tape field is integrated; alternative altitude channels remain independently movable.
   const f=f16Fields();return item===f.speed||item===f.alt;
@@ -4315,21 +4388,22 @@ function drawF16Hud(w,h,t,p,accent,opacity,portrait){
  const spd=f16Instrument(f.speed,at,f16SpeedFactors,gpsValid);
  const altitude=f16Instrument(f.alt,at,f16DistanceFactors,gpsValid||!/^gps/.test(f16Norm(f.alt?.name||'')));
  const vs=f16Vertical(f,at,gpsValid);
- const has3d=spd?.si!==null&&Number.isFinite(spd?.si)&&Number.isFinite(vs)&&Number.isFinite(spd?.factor)&&gpsValid;
+ const speedSource=$('f16speedsource')?.value||'auto',airSelected=speedSource==='air';
+ const has3d=speedSource==='auto'&&spd?.si!==null&&Number.isFinite(spd?.si)&&Number.isFinite(vs)&&Number.isFinite(spd?.factor)&&gpsValid;
  const speed3d=has3d?Math.hypot(spd.si,vs)/spd.factor:null;
- const displaySpeed=has3d?{...spd,value:speed3d,shown:String(Math.round(speed3d))}:spd;
+ const displaySpeed=airSelected?f16Instrument(f.airspeed,at,f16SpeedFactors,true):has3d?{...spd,value:speed3d,shown:String(Math.round(speed3d))}:spd;
  const track=gpsValid?f16SmoothedAngle(f.track,at):null;
  const compass=track===null?aviationReading('gpscompass',t):null;
- const heading=track!==null?track:compass&&compass.label!=='GPS COG'?compass.value:null;
+ const heading=track!==null?track:compass&&compass.label!=='GPS COG'?f16Wrap(f16Smooth(tm=>{const v=aviationReading('gpscompass',tm);return v&&v.label!=='GPS COG'?v.value*Math.PI/180:null},t,true)*180/Math.PI):null;
  const headingLabel=track!==null?'TRK':heading!==null?'MAG HDG':'HDG';
- const homeBearing=gpsValid?f16Angle(f.bearing,at):null;
+ const homeBearing=gpsValid?f16SmoothedAngle(f.bearing,at):null;
  const homeDist=gpsValid?f16Physical(f.distance,at,f16DistanceFactors):null;
- const waypointBearing=f16Angle(f.waypointBearing,at),waypointId=f16Read(f.waypoint,at);
+ const waypointBearing=f16SmoothedAngle(f.waypointBearing,at),waypointId=f16Read(f.waypoint,at);
  const waypointDist=f16Physical(f.waypointDist,at,f16DistanceFactors);
  const move=$('hudmotion').checked&&$('hudmotionsource').value!=='off';
  const strength=clamp(Number($('hudmotionstrength').value)/100,0,2);
- const attitude=move&&!demoMode&&$('hudmotionsource').value!=='sticks'?aviationAttitude(t):null;
- const fallback=move?quadHudMotion(t):{roll:0,pitch:0,source:'off'};
+ const attitude=move&&!demoMode&&$('hudmotionsource').value!=='sticks'?f16SmoothAttitude(t,aviationAttitude,true):null;
+ const fallback=move?f16SmoothAttitude(t,quadHudMotion,false):{roll:0,pitch:0,source:'off'};
  const bank=attitude?attitude.roll*strength:fallback.roll*strength*Math.PI/3;
  const pitchDeg=attitude?attitude.pitch*180/Math.PI*strength:clamp(fallback.pitch*strength,-1.5,1.5)*32;
  const scale=Math.max(.45,Math.min(w/(portrait?850:1550),h/(portrait?1350:880)));
@@ -4355,11 +4429,25 @@ function drawF16Hud(w,h,t,p,accent,opacity,portrait){
   ctx.save();ctx.translate(x*w,y*h);ctx.rotate(angle*Math.PI/180);ctx.strokeStyle=ink;ctx.globalAlpha=opacity;ctx.lineWidth=tick*1.35;
   ctx.beginPath();ctx.moveTo(0,-size);ctx.lineTo(size*.54,size*.65);ctx.lineTo(0,size*.20);ctx.lineTo(-size*.54,size*.65);ctx.closePath();ctx.stroke();ctx.restore();
  };
+ const part=(id,x,y,bw,bh,paint)=>{
+  if(!f16PartVisible(id))return;
+  const layout=f16PartSettings(id),cx=(x+bw/2)*w,cy=(y+bh/2)*h;
+  ctx.save();
+  const parent=ctx.getTransform();
+  ctx.translate(layout.dx*w,layout.dy*h);ctx.translate(cx,cy);ctx.scale(layout.scale,layout.scale);ctx.translate(-cx,-cy);
+  if(!recording){
+   const m=ctx.getTransform(),points=[[x*w,y*h],[(x+bw)*w,y*h],[x*w,(y+bh)*h],[(x+bw)*w,(y+bh)*h]].map(([a,b])=>[m.a*a+m.c*b+m.e,m.b*a+m.d*b+m.f]);
+   const xs=points.map(v=>v[0]),ys=points.map(v=>v[1]),minX=Math.min(...xs),minY=Math.min(...ys);
+   f16HitBounds.set(id,{x:minX,y:minY,w:Math.max(...xs)-minX,h:Math.max(...ys)-minY,unitX:w*Math.hypot(parent.a,parent.b),unitY:h*Math.hypot(parent.c,parent.d)});
+  }
+  try{paint()}finally{ctx.restore()}
+ };
  const number=(v,d=0)=>Number.isFinite(v)?v.toFixed(d):null;
  // Top: authentic compact heading scale with a fixed centre index. GPS
  // ground track is clearly identified instead of passing it off as a heading.
  if(top){
   const hy=portrait?.174:.155,span=portrait?.30:.23;
+  part('heading',.5-span,hy-.078,2*span,.09,()=>{
   text(headingLabel,.5,hy-.065,12);
   text(heading!==null?String(Math.round(heading)%360).padStart(3,'0')+'°':'---',.5,hy-.039,23);
   stroke([[.5-.043,hy-.014],[.5,hy+.006],[.5+.043,hy-.014]],.95,tick*1.2);
@@ -4373,13 +4461,15 @@ function drawF16Hud(w,h,t,p,accent,opacity,portrait){
     if(major)text(String(Math.round(f16Wrap(n)/10)%36).padStart(2,'0'),x,hy-.033,12);
    }
    stroke([[.5-span,hy],[.455,hy]],.8);stroke([[.545,hy],[.5+span,hy]],.8);
-   if(nav&&track!==null&&homeBearing!==null){
-    const d=f16Delta(homeBearing,track),x=.5+clamp(d/38,-1,1)*span;
-    stroke([[x,hy+.007],[x+.006,hy+.018],[x,hy+.029],[x-.006,hy+.018],[x,hy+.007]],1,tick*1.3);
-   }
   }else stroke([[.5-span,hy],[.455,hy]],.5),stroke([[.545,hy],[.5+span,hy]],.5);
+  });
+  if(nav&&track!==null&&homeBearing!==null){
+    const d=f16Delta(homeBearing,track),x=.5+clamp(d/38,-1,1)*span;
+    part('steering',x-.014,hy+.003,.028,.032,()=>stroke([[x,hy+.007],[x+.006,hy+.018],[x,hy+.029],[x-.006,hy+.018],[x,hy+.007]],1,tick*1.3));
+  }
   // Roll-angle arc and moving pointer, separate from the pitch ladder.
   const r=Math.min(w*.12,h*.088),originY=(portrait?.278:.285)*h;
+  part('bank',.5-(r+12*scale)/w,(originY-r-12*scale)/h,2*(r+12*scale)/w,(r*.72+16*scale)/h,()=>{
   ctx.save();ctx.strokeStyle=ink;ctx.globalAlpha=opacity*.85;ctx.lineWidth=tick;
   ctx.beginPath();ctx.arc(datumX,originY,r,Math.PI*1.16,Math.PI*1.84);ctx.stroke();
   for(const d of [-60,-45,-30,-20,-10,0,10,20,30,45,60]){
@@ -4391,20 +4481,22 @@ function drawF16Hud(w,h,t,p,accent,opacity,portrait){
   const roll=((bank*180/Math.PI+180)%360+360)%360-180;
   const ba=(-90+clamp(roll,-60,60))*Math.PI/180,bx=(datumX+Math.cos(ba)*(r-9*scale))/w,by=(originY+Math.sin(ba)*(r-9*scale))/h;
   stroke([[bx-.007,by+.010],[bx,by-.002],[bx+.007,by+.010]],1,tick*1.3);
+  });
   if(link){
    const lq=demoMode?98+2*Math.sin(at*.4):f16Read(f.lq,at);
    const bitrate=demoMode?50:f16Read(f.bitrate,at),sat=f16Read(f.sats,at);
-   const status=[['RX LQ',Number.isFinite(lq)&&lq>=0&&lq<=100?Math.round(lq)+'%':null],
-    ['VTX',Number.isFinite(bitrate)&&bitrate>=0?number(bitrate,1)+' Mb/s':null],
-    ['SAT',Number.isFinite(sat)&&sat>=0?String(Math.round(sat)):null]].filter(v=>v[1]!==null);
+   const status=[['lq','RX LQ',Number.isFinite(lq)&&lq>=0&&lq<=100?Math.round(lq)+'%':null],
+    ['vtx','VTX',Number.isFinite(bitrate)&&bitrate>=0?number(bitrate,1)+' Mb/s':null],
+    ['sats','SAT',Number.isFinite(sat)&&sat>=0?String(Math.round(sat)):null]].filter(v=>v[2]!==null);
    if(portrait){
-    status.forEach(([label,value],i)=>{const x=.18+i*.32;text(label,x,.035,11);text(value,x,.058,18)});
-   }else status.forEach(([label,value],i)=>{text(label,.96,.045+i*.031,12,'right',.8);text(value,.86,.045+i*.031,16,'right')});
+    status.forEach(([id,label,value],i)=>{const x=.18+i*.32;part(id,x-.14,.021,.28,.05,()=>{text(label,x,.035,11);text(value,x,.058,18)})});
+   }else status.forEach(([id,label,value],i)=>{const y=.045+i*.031;part(id,.77,y-.014,.20,.028,()=>{text(label,.96,y,12,'right',.8);text(value,.86,y,16,'right')})});
   }
  }
  if(centre){
   // Solid climb rungs and dashed dive rungs, each in five-degree increments.
   // Longer zero horizon; outer ends fold toward the horizon on both sides.
+  part('ladder',.294,portrait?.28:.285,.412,portrait?.365:.43,()=>{
   ctx.save();ctx.beginPath();ctx.rect(w*.294,h*(portrait?.28:.285),w*.412,h*(portrait?.365:.43));ctx.clip();
   ctx.translate(datumX,cy);ctx.rotate(-bank);ctx.translate(0,clamp(pitchDeg,-90,90)*pxPerDegree);
   for(let deg=-90;deg<=90;deg+=5){
@@ -4424,19 +4516,22 @@ function drawF16Hud(w,h,t,p,accent,opacity,portrait){
    ctx.restore();
   }
   ctx.restore();
+  });
   // Fixed aircraft datum; the circular marker depicts an estimated vertical
   // ground-flight vector only with calibrated speed, climb and attitude.
   const fixed=cy/h-.051;
-  stroke([[.447,fixed],[.478,fixed],[.489,fixed+.010],[.5,fixed-.002],[.511,fixed+.010],[.522,fixed],[.553,fixed]],1,tick*1.45);
+  part('datum',.44,fixed-.012,.12,.034,()=>stroke([[.447,fixed],[.478,fixed],[.489,fixed+.010],[.5,fixed-.002],[.511,fixed+.010],[.522,fixed],[.553,fixed]],1,tick*1.45));
   const vector=move&&attitude&&Number.isFinite(spd?.si)&&spd.si>2&&Number.isFinite(vs);
   const gamma=vector?Math.atan2(vs,spd.si)*180/Math.PI:0;
   const fy=vector?clamp((cy+(pitchDeg-gamma)*pxPerDegree)/h,portrait?.315:.32,portrait?.615:.675):cy/h+.024;
   const radius=Math.max(4,scale*11),rx=radius/w,ry=radius/h;
+  part('fpm',.5-rx*3,fy-ry*2.5,rx*6,ry*5.9,()=>{
   circle(.5,fy,radius);
   stroke([[.5-rx*2.65,fy],[.5-rx,fy]],1,tick*1.3);
   stroke([[.5+rx,fy],[.5+rx*2.65,fy]],1,tick*1.3);
   stroke([[.5,fy-ry],[.5,fy-ry*2.05]],1,tick*1.3);
   text(vector?'VEC':'REF',.5,fy+ry*2.4,10,'center',.8);
+  });
  }
  if(sides){
   // Scrolling tapes use the actual configured units, with F-16-style
@@ -4447,6 +4542,7 @@ function drawF16Hud(w,h,t,p,accent,opacity,portrait){
    const outer=isSpeed?(portrait?.022:.12):(portrait?.978:.88);
    const inside=rail-dir*.012,notch=rail-dir*.001,boxHalf=portrait?.025:.034;
    const boxX=(outer+inside)/2;
+   part(isSpeed?'speed':'alt',isSpeed?outer-.007:rail-.065,y0-.012,Math.abs(rail-outer)+.072,y1-y0+.024,()=>{
    stroke([[rail,y0],[rail,y1]],.88);
    if(reading&&Number.isFinite(reading.value)){
     const majorStep=isSpeed?10:reading.label==='FT'?50:25,minorStep=majorStep/5;
@@ -4460,31 +4556,34 @@ function drawF16Hud(w,h,t,p,accent,opacity,portrait){
     }
    }
    stroke([[outer,mid-boxHalf],[inside-dir*.012,mid-boxHalf],[notch,mid],[inside-dir*.012,mid+boxHalf],[outer,mid+boxHalf],[outer,mid-boxHalf]],1,tick*1.5);
-   text(isSpeed?(has3d?'3D':'GS')+' '+(reading?.label||''):'ALT '+(reading?.label||''),boxX,mid-boxHalf-.017,12);
+   text(isSpeed?(airSelected?'AIR':has3d?'3D':'GS')+' '+(reading?.label||''):'ALT '+(reading?.label||''),boxX,mid-boxHalf-.017,12);
    text(reading?.shown||'---',boxX-dir*.006,mid,portrait?25:31,'center',1,ink,Math.abs(inside-outer)*w*.84);
-   if(isSpeed&&has3d)text('GPS '+spd.shown,boxX,mid+boxHalf+.027,15);
-   if(isSpeed&&f.airspeed){
+   });
+   if(isSpeed&&(has3d||airSelected)&&spd)part('gpsspeed',boxX-.064,mid+boxHalf+.011,.128,.032,()=>text('GPS '+spd.shown,boxX,mid+boxHalf+.027,15));
+   if(isSpeed&&!airSelected&&f.airspeed){
     const air=f16Physical(f.airspeed,at,f16SpeedFactors),factor=spd?.factor||1;
-    if(air!==null)text('AIR '+Math.round(air/factor)+' '+(spd?.factor?spd.label:'M/S'),boxX,mid+boxHalf+(has3d?.053:.027),12);
+    if(air!==null){const y=mid+boxHalf+(has3d?.053:.027);part('airspeed',boxX-.07,y-.014,.14,.028,()=>text('AIR '+Math.round(air/factor)+' '+(spd?.factor?spd.label:'M/S'),boxX,y,12))}
    }
    if(!isSpeed&&Number.isFinite(vs)){
+    part('vertical',boxX-.069,mid+boxHalf+.009,.138,.036,()=>{
     text((vs>0?'+':'')+number(vs,1)+' M/S',boxX,mid+boxHalf+.027,15);
+    });
     // Separate vertical trend cue next to the altitude scale.
     const trend=clamp(vs/10,-1,1)*.09;
-    stroke([[rail-dir*.018,mid],[rail-dir*.018,mid-trend]],1,tick*1.2);
+    part('verticaltrend',rail-dir*.018-.009,Math.min(mid,mid-trend)-.008,.018,Math.max(.016,Math.abs(trend)+.016),()=>stroke([[rail-dir*.018,mid],[rail-dir*.018,mid-trend]],1,tick*1.2));
    }
   }
   const throttle=(demoMode||binaryMode||samples.length)?getSample(at)?.[3]:null;
-  const g=demoMode?1.1+.35*Math.sin(at*.8):f16Read(f.g,at);
-  const peak=demoMode?1.1+.35*Math.sin(Math.min(at*.8,Math.PI/2)):f16Read(f.peak,at);
+  const g=demoMode?1.1+.35*Math.sin(at*.8):f16NormalG(f,at);
+  const peak=demoMode?1.1+.35*Math.sin(Math.min(at*.8,Math.PI/2)):f16PeakG(f,at);
   const aoa=f.aoa&&(/deg|degrees/i.test(f.aoa.name)||f.aoa.unit?.value==='degrees')?f16Read(f.aoa,at):null,mach=f16Read(f.mach,at),radar=f16Physical(f.radar,at,f16DistanceFactors);
-  const info=[['T',Number.isFinite(throttle)&&throttle>=950&&throttle<=2050?Math.round(clamp((throttle-1000)/10,0,100))+'%':null],
-   ['G',number(g,1)],['PEAK G',number(peak,1)],['AOA',aoa===null?null:number(aoa,1)+'°'],['M',number(mach,2)]].filter(z=>z[1]!==null);
-  if(portrait){info.slice(0,4).forEach(([label,val],i)=>text(label+' '+val,.06+(i%2)*.61,.236+Math.floor(i/2)*.024,11,'left'))}
-  else info.forEach(([label,val],i)=>text(label+' '+val,.12,.216+i*.022,13,'left'));
-  if(radar!==null)text((/^radar/.test(f16Norm(f.radar.name))?'R ':'RNG ')+number(radar)+' M',portrait?.94:.88,portrait?.285:.285,13,'right');
+  const info=[['throttle','T',Number.isFinite(throttle)&&throttle>=950&&throttle<=2050?Math.round(clamp((throttle-1000)/10,0,100))+'%':null],
+   ['g','G',number(g,1)],['peak',demoMode||f.peak?'PEAK G':'PEAK G~',number(peak,1)],['aoa','AOA',aoa===null?null:number(aoa,1)+'°'],['mach','M',number(mach,2)]].filter(z=>z[2]!==null);
+  if(portrait){info.forEach(([id,label,val],i)=>{const x=.06+(i%2)*.61,y=.218+Math.floor(i/2)*.024;part(id,x-.005,y-.011,.24,.022,()=>text(label+' '+val,x,y,11,'left'))})}
+  else info.forEach(([id,label,val],i)=>{const y=.216+i*.022;part(id,.115,y-.01,.14,.022,()=>text(label+' '+val,.12,y,13,'left'))});
+  if(radar!==null){const x=portrait?.94:.88;part('radar',x-.15,.274,.155,.022,()=>text((/^radar/.test(f16Norm(f.radar.name))?'R ':'RNG ')+number(radar)+' M',x,.285,13,'right'))}
   const radarStatus=f16Read(f.radarStatus,at);
-  if(radarStatus!==null)text('RDR '+(radarStatus===1?'ON':radarStatus===0?'OFF':String(Math.round(radarStatus))),portrait?.94:.88,portrait?.265:.263,12,'right');
+  if(radarStatus!==null){const x=portrait?.94:.88,y=portrait?.265:.263;part('radarstatus',x-.15,y-.011,.155,.022,()=>text('RDR '+(radarStatus===1?'ON':radarStatus===0?'OFF':String(Math.round(radarStatus))),x,y,12,'right'))}
  }
  if(bottom){
   // Flight-status and home/waypoint information are genuine FPV equivalents
@@ -4495,24 +4594,24 @@ function drawF16Hud(w,h,t,p,accent,opacity,portrait){
   const fmtDist=v=>v===null||!Number.isFinite(v)?null:v>=1000?(v/1000).toFixed(2)+' KM':Math.round(v)+' M';
   const mode=telemetryWidgets.find(v=>isFlightModeField(v.name)),modeRaw=f16Read(mode,at);
   const modeText=modeRaw===null?null:readableFlightModes(modeRaw);
-  if(modeText)text(modeText,portrait?.5:.5,portrait?.681:.752,13);
+  if(modeText){const y=portrait?.681:.752;part('mode',.35,y-.014,.30,.028,()=>text(modeText,.5,y,13))}
   if(nav){
    const nx=portrait?.96:.93,ny=portrait?.65:.732;
    const records=[];
-   if(waypointId!==null||waypointDist!==null||waypointBearing!==null)records.push(['WPT '+(waypointId===null?'':Math.round(waypointId)),(waypointBearing===null?'':Math.round(waypointBearing)+'° ')+(fmtDist(waypointDist)||'')]);
-   if(homeDist!==null||homeBearing!==null)records.push(['HOME',(track===null&&homeBearing!==null?Math.round(homeBearing)+'° ':'')+(fmtDist(homeDist)||'')]);
-   if(trip!==null)records.push([loggedTrip!==null?'TRIP':'TRIP ~',fmtDist(trip)]);
-   records.forEach(([label,value],i)=>{text(label,nx-.19,ny+i*(portrait?.023:.037),12,'left',.8);text(value,nx,ny+i*(portrait?.023:.037),17,'right')});
-   if(homeBearing!==null&&track!==null)arrow(nx-.24,ny, f16Delta(homeBearing,track),Math.max(9,scale*18));
+   if(waypointId!==null||waypointDist!==null||waypointBearing!==null)records.push(['waypoint','WPT '+(waypointId===null?'':Math.round(waypointId)),(waypointBearing===null?'':Math.round(waypointBearing)+'° ')+(fmtDist(waypointDist)||'')]);
+   if(homeDist!==null||homeBearing!==null)records.push(['home','HOME',(track===null&&homeBearing!==null?Math.round(homeBearing)+'° ':'')+(fmtDist(homeDist)||'')]);
+   if(trip!==null)records.push(['trip',loggedTrip!==null?'TRIP':'TRIP ~',fmtDist(trip)]);
+   records.forEach(([id,label,value],i)=>{const y=ny+i*(portrait?.023:.037);part(id,nx-.20,y-.012,.21,.025,()=>{text(label,nx-.19,y,12,'left',.8);text(value,nx,y,17,'right')})});
+   if(homeBearing!==null&&track!==null)part('homearrow',nx-.275,ny-.037,.07,.074,()=>arrow(nx-.24,ny,f16Delta(homeBearing,track),Math.max(9,scale*18)));
   }
   // Power history: a deterministic trailing 12-second per-cell voltage trace.
   if(power){
    const pw=f16Power(f,at);
    const gx=portrait?.52:.18,gy=portrait?.902:.843,gw=portrait?.44:.135,gh=portrait?.049:.057;
    if(pw.cell!==null||pw.amps!==null){
-    text('CELL',gx,gy-.042,11,'left',.85);text(pw.cell===null?'---':number(pw.cell,2)+' V',gx,gy-.021,18,'left');
-    text('AMPS',gx+gw,gy-.042,11,'right',.85);text(pw.amps===null?'---':number(pw.amps,1)+' A',gx+gw,gy-.021,18,'right');
-    if(pw.cell!==null){
+    part('cell',gx-.006,gy-.055,gw*.52,.05,()=>{text('CELL',gx,gy-.042,11,'left',.85);text(pw.cell===null?'---':number(pw.cell,2)+' V',gx,gy-.021,18,'left')});
+    part('amps',gx+gw*.52,gy-.055,gw*.5,.05,()=>{text('AMPS',gx+gw,gy-.042,11,'right',.85);text(pw.amps===null?'---':number(pw.amps,1)+' A',gx+gw,gy-.021,18,'right')});
+    if(pw.cell!==null)part('powergraph',gx-.005,gy-.005,gw+.01,gh+.01,()=>{
      const values=[];for(let j=0;j<=32;j++){const sample=at-12+12*j/32;
       const raw=sample<0?null:f16Read(f.volts,sample),v=raw===null?null:raw*pw.scale/pw.cells;
       values.push(Number.isFinite(v)?v:null);
@@ -4526,7 +4625,7 @@ function drawF16Hud(w,h,t,p,accent,opacity,portrait){
      }
      if(points.length>1)stroke(points,1,tick*1.35);
      if(lastPoint)dot(...lastPoint,Math.max(1.5,scale*2.5));
-    }
+    });
    }
   }
   // GPS breadcrumb trace is intentionally map-free: no third-party imagery,
@@ -4538,12 +4637,14 @@ function drawF16Hud(w,h,t,p,accent,opacity,portrait){
    const left=portrait?.035:.027,top=portrait?.862:($('quadshow')?.checked&&quadLayout.x<.22&&quadLayout.y>.65?.59:.765),ww=portrait?.405:.127,hh=portrait?.112:.154;
    const margin=scale*8,k=Math.min((ww*w-margin*2)/Math.max(.000015,maxX-minX),(hh*h-margin*2)/Math.max(.000015,maxY-minY));
    const map=v=>[left+ww/2+(v.x-(minX+maxX)/2)*k/w,top+hh/2-(v.y-(minY+maxY)/2)*k/h];
+   part('route',left-.005,top-.027,ww+.01,hh+.032,()=>{
    stroke([[left,top],[left+ww,top],[left+ww,top+hh],[left,top+hh],[left,top]],.62);
    text('GPS TRACE',left,top-.016,10,'left');
    text('N',left+.012,top+.016,10,'left');
    let path=[];for(const v of local){if(v.break&&path.length){if(path.length>1)stroke(path,.8,tick);path=[]}path.push(map(v))}
    if(path.length>1)stroke(path,.9,tick);
    const start=map(local[0]),end=map(local[local.length-1]);circle(start[0],start[1],Math.max(2,scale*3),.85);dot(end[0],end[1],Math.max(2,scale*3));
+   });
   }
  }
  ctx.restore();
@@ -6046,12 +6147,28 @@ function syncPortraitGraphicPartsUI(){
  if(parts)parts.hidden=!split;
  if(legacy)legacy.hidden=split;
  const f16=$('f16hudextras');if(f16)f16.hidden=theme!=='green';
+ $('f16smoothvalue').textContent=$('f16smoothing').value+'%';
 }
 for(const id of ['hudpartframe','hudpartcentre','hudpartgrid','hudpartaccents','hudlocklayers'])$(id).addEventListener('change',update);
 $('canvasformat').addEventListener('change',syncPortraitGraphicPartsUI);
 $('betatheme').addEventListener('change',syncPortraitGraphicPartsUI);
 syncPortraitGraphicPartsUI();
 for(const id of ['hudmotion','hudtop','hudcentre','hudsides','hudbottom','f16link','f16nav','f16power','f16route'])$(id).addEventListener('change',update);
+ for(const id of Object.keys(f16PartNames)){
+  const checkbox=$('f16show-'+id),label=checkbox.parentElement;
+  checkbox.addEventListener('change',()=>{if(selectedOverlay?.kind==='f16'&&selectedOverlay.index===id&&!f16PartVisible(id))selectedOverlay=null;hoveredOverlay=null;update()});
+  const pick=document.createElement('button');pick.type='button';pick.textContent='Select';pick.title='Select '+f16PartNames[id]+' in preview';pick.style.cssText='width:auto;margin-left:5px;padding:2px 4px;font-size:10px;line-height:1.2';
+  label.insertAdjacentElement('afterend',pick);
+  const cell=document.createElement('div');cell.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:3px;min-width:0';label.before(cell);cell.append(label,pick);
+  pick.addEventListener('click',()=>{checkbox.checked=true;
+   const groups={heading:['hudtop'],steering:['hudtop','f16nav'],bank:['hudtop'],lq:['hudtop','f16link'],vtx:['hudtop','f16link'],sats:['hudtop','f16link'],ladder:['hudcentre'],datum:['hudcentre'],fpm:['hudcentre'],speed:['hudsides'],gpsspeed:['hudsides'],airspeed:['hudsides'],alt:['hudsides'],vertical:['hudsides'],verticaltrend:['hudsides'],throttle:['hudsides'],g:['hudsides'],peak:['hudsides'],aoa:['hudsides'],mach:['hudsides'],radar:['hudsides'],radarstatus:['hudsides'],mode:['hudbottom'],waypoint:['hudbottom','f16nav'],home:['hudbottom','f16nav'],trip:['hudbottom','f16nav'],homearrow:['hudbottom','f16nav'],cell:['hudbottom','f16power'],amps:['hudbottom','f16power'],powergraph:['hudbottom','f16power'],route:['hudbottom','f16route']};
+   for(const group of groups[id]||[])$(group).checked=true;
+   update();if(!f16HitBounds.has(id))return;selectedOverlay={kind:'f16',index:id,label:f16PartNames[id]};hoveredOverlay=selectedOverlay;drawEditingOutline()});
+ }
+ for(const id of ['f16speedsource','f16altsource'])$(id).addEventListener('change',update);
+ $('f16smoothing').addEventListener('input',()=>{$('f16smoothvalue').textContent=$('f16smoothing').value+'%';update()});
+ $('f16showall').addEventListener('click',()=>{for(const id of Object.keys(f16PartNames))$('f16show-'+id).checked=true;for(const id of ['hudtop','hudcentre','hudsides','hudbottom','f16link','f16nav','f16power','f16route'])$(id).checked=true;update()});
+ $('f16resetpositions').addEventListener('click',()=>{delete f16Layout[$('canvasformat').value];selectedOverlay=null;hoveredOverlay=null;update()});
 $('hudmotionsource').addEventListener('change',()=>{refreshHudMotionStatus();update()});
 $('hudmotionstrength').addEventListener('input',()=>{refreshHudMotionStatus();update()});
 $('hudsticksmoothing').addEventListener('input',()=>{refreshHudMotionStatus();update()});
