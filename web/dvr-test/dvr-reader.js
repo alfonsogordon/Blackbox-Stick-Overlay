@@ -1,4 +1,4 @@
-import {grayImage,fitAnalogGrid,readAnalogGrid,analogCandidates,readAnalogNumber} from './analog-osd.js?v=grid2';
+import {grayImage,fitAnalogGrid,readAnalogGrid,analogCandidates,readAnalogNumber} from './analog-osd.js?v=grid3';
 // DVR-only experimental numeric OSD reader. All video decoding/OCR happens in the browser.
 export const fields={
  vbat:['Pack voltage','V',0,60,1,'v'],vbatCellVoltage:['Cell voltage','V',0,5.5,2,'v'],
@@ -29,7 +29,7 @@ export function parseReading(key,text,confidence=100){
  s=s.replace(/\s*(?:KM\/H|KPH|MPH|MAH|DBM|[VAM%°]|FT)$/,'').trim();
  if(!/^[+-]?\d+(?:\.\d+)?$/.test(s))return NaN;
  const v=Number(s),[, ,min,max,dp]=fields[key];
- if(v<min||v>max||!Number.isFinite(v)||dp===0&&!Number.isInteger(v))return NaN;
+ if((key==='vbat'&&v<2.5)||v<min||v>max||!Number.isFinite(v)||dp===0&&!Number.isInteger(v))return NaN;
  // Do not accept a lost decimal point for battery voltage.
  if((key==='vbat'||key==='vbatCellVoltage')&&!s.includes('.'))return NaN;
  return v;
@@ -135,7 +135,7 @@ export function repairTelemetry(rows,keys,maxGap=3){
   const c=j+1;let prev=-1;
   for(let i=0;i<rows.length;i++){
    if(!Number.isFinite(rows[i][c]))continue;
-   if(prev>=0&&i>prev+1&&rows[i][0]-rows[prev][0]<= (keys[j]==='gpsAltitude'?10:maxGap)){
+   if(prev>=0&&i>prev+1&&rows[i][0]-rows[prev][0]<=maxGap){
     for(let k=prev+1;k<i;k++){
      const a=rows[prev],b=rows[i],u=(rows[k][0]-a[0])/(b[0]-a[0]);
      rows[k][c]=discrete.has(keys[j])?a[c]:a[c]+(b[c]-a[c])*u;
@@ -296,23 +296,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
  function analogImage(frame=source()){const c=document.createElement('canvas');c.width=videoWidth();c.height=videoHeight();const cx=c.getContext('2d',{willReadFrequently:true});cx.drawImage(frame,0,0,c.width,c.height);return grayImage(cx.getImageData(0,0,c.width,c.height).data,c.width,c.height)}
  function scaledGrid(im){return {...analogGrid,x:analogGrid.x*im.width/analogGrid.refWidth,dx:analogGrid.dx*im.width/analogGrid.refWidth,y:analogGrid.y*im.height/analogGrid.refHeight,dy:analogGrid.dy*im.height/analogGrid.refHeight};}
  async function read(w,b,im,frame){
-  if(b.analog&&analogGrid&&analogFonts&&im){
-   const grid=scaledGrid(im),font=analogFonts[analogGrid.fontName];
-   const attempt=g=>{const result=readAnalogNumber(im,g,font,b);return {...result,value:parseReading(b.key,result.text,result.confidence)};};
-   const first=attempt(grid);
-   if(Number.isFinite(first.value)||!['gpsAltitude','gpsAltitudeFt'].includes(b.key))return first;
-   // Analogue capture can shift by a fraction of a glyph between frames.
-   const candidates=[];
-   for(const [dx,dy] of [[0,-.06],[0,.06],[-.06,0],[.06,0],[0,-.12],[0,.12],[-.12,0],[.12,0]]){
-    const q=attempt({...grid,x:grid.x+dx*grid.dx,y:grid.y+dy*grid.dy});
-    if(Number.isFinite(q.value))candidates.push(q);
-   }
-   const groups=new Map();
-   for(const q of candidates){const group=groups.get(q.value)||[];group.push(q);groups.set(q.value,group);}
-   const ranked=[...groups.values()].sort((a,b)=>b.length-a.length||Math.max(...b.map(q=>q.confidence))-Math.max(...a.map(q=>q.confidence)));
-   if(ranked[0]?.length>=2&&(!ranked[1]||ranked[0].length>ranked[1].length))return ranked[0].sort((a,b)=>b.confidence-a.confidence)[0];
-   return first;
-  }
+  if(b.analog&&analogGrid&&analogFonts&&im){const result=readAnalogNumber(im,scaledGrid(im),analogFonts[analogGrid.fontName],b);return {...result,value:parseReading(b.key,result.text,result.confidence)};}
   const whitelist=b.key==='dvrFlightMode'?'ABCDEFGHIJKLMNOPQRSTUVWXYZ':b.key==='dvrTimer'?'0123456789:':'0123456789.-+:';
   await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:whitelist});
   const {data}=await w.recognize(crop(b,frame));const value=parseReading(b.key,data.text,data.confidence);
@@ -339,18 +323,6 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
      const r=await read(w,b,im);row.push(r.value);if(Number.isFinite(r.value))hits[j]++;
      if(test&&i===0)b.result=(Number.isFinite(r.value)?String(r.value):'unreadable')+' · '+r.confidence+'% (OCR: '+(r.text||'blank')+')';
     }
-    // Retry missing analogue values at different blink phases.
-    if(!isStill&&useGrid){
-     for(const offset of [.13,.29,.43]){
-      const missing=boxes.map((b,j)=>({b,j})).filter(({b,j})=>b.analog&&!Number.isFinite(row[j+1]));
-      if(!missing.length||cancelled)break;
-      const retry=t+offset<v.duration-.015?t+offset:Math.max(0,t-offset);
-      await seek(retry);const alternate=analogImage();
-      for(const {b,j} of missing){const q=await read(w,b,alternate);if(Number.isFinite(q.value)){row[j+1]=q.value;hits[j]++;}}
-     }
-    }
-    if(livePreview)for(const [j,b] of boxes.entries())if(Number.isFinite(row[j+1]))liveHold.set(canonicalKey(b.key),{value:row[j+1],t});
-    if(livePreview)lastLiveTime=t;
     rows.push(row);$('dvr-progress').value=(i+1)/iterations;
     status.textContent=(isStill?'Reading screenshot':livePreview?'Preparing live preview':'Reading full DVR')+' '+(i+1)+' / '+iterations+' · '+Math.round((i+1)/iterations*100)+'%';
    }
@@ -386,16 +358,16 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
    const w=regions.some(b=>!b.analog||!useGrid)?await getWorker():null,im=useGrid?analogImage(frame):null,values=new Map();
    for(const b of regions){if(session!==serial)return null;const r=await read(w,b,im,frame);values.set(canonicalKey(b.key),r.value)}
    if(session!==serial)return null;
-   if(!Number.isFinite(lastLiveTime)||t<lastLiveTime-.05||t-lastLiveTime>3)liveHold.clear();
+   if(!Number.isFinite(lastLiveTime)||t<lastLiveTime||t-lastLiveTime>3)liveHold.clear();
    lastLiveTime=t;
    return [t,...keys.map(key=>{
     const value=values.get(key);
     if(Number.isFinite(value)){liveHold.set(key,{value,t});return value;}
     const old=liveHold.get(key);
-    return old&&t-old.t<=(key==='gpsAltitude'?10:3)?old.value:NaN;
+    return old&&t-old.t<=3?old.value:NaN;
    })];
   })().finally(()=>{liveTask=null});
   return liveTask;
  }
- return {isBusy:()=>busy,sampleLive,liveRate:()=>boxes.some(b=>b.analog)?Math.max(7,Number($('dvr-rate').value)||2):Number($('dvr-rate').value)||2};
+ return {isBusy:()=>busy,sampleLive,liveRate:()=>Number($('dvr-rate').value)||2};
 }
