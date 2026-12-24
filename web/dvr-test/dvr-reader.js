@@ -256,6 +256,37 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
   for(let i=0;i<a.length;i+=4){const lum=.299*a[i]+.587*a[i+1]+.114*a[i+2];const n=mode==='grey'?255-lum:mode==='dark'?(lum<70?0:255):(Math.max(a[i],a[i+1],a[i+2])>180?0:255);a[i]=a[i+1]=a[i+2]=n}
   cx.putImageData(pixels,0,0);return c;
  }
+ // Locate contrasting character components, then group adjacent components
+ // into line regions without assuming a particular screen layout.
+ function characterRegions(image){
+  const W=image.width,H=image.height,a=image.getContext('2d').getImageData(0,0,W,H).data;
+  const seen=new Uint8Array(W*H),parts=[];
+  for(let p=0;p<W*H;p++){
+   if(seen[p]||a[p*4]>100)continue;
+   const stack=[p];seen[p]=1;let x0=W,y0=H,x1=0,y1=0,n=0;
+   while(stack.length){
+    const q=stack.pop(),x=q%W,y=Math.floor(q/W);n++;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+    for(const k of [x>0?q-1:-1,x<W-1?q+1:-1,y>0?q-W:-1,y<H-1?q+W:-1]){
+     if(k>=0&&!seen[k]&&a[k*4]<100){seen[k]=1;stack.push(k);}
+    }
+   }
+   const w=x1-x0+1,h=y1-y0+1;
+   if(n>=3&&h>=2&&h<H*.065&&w<W*.045)parts.push({x0,y0,x1:x1+1,y1:y1+1,h});
+  }
+  const lines=[];
+  for(const p of parts.sort((a,b)=>a.y1-b.y1||a.x0-b.x0)){
+   let l=lines.find(l=>Math.abs(l.base-p.y1)<Math.max(3,l.h*.4)&&p.h<l.h*2.5&&p.h>l.h*.25);
+   if(!l){l={base:p.y1,h:p.h,parts:[]};lines.push(l);}
+   l.parts.push(p);l.h=Math.max(l.h,p.h);
+  }
+  const out=[];
+  for(const l of lines){
+   let g=[];
+   const flush=()=>{if(g.length>=2){const x0=g[0].x0,y0=Math.min(...g.map(p=>p.y0)),x1=Math.max(...g.map(p=>p.x1)),y1=Math.max(...g.map(p=>p.y1));if(x1-x0<W*.32&&y1-y0>=H*.006)out.push({x:x0/W,y:y0/H,w:(x1-x0)/W,h:(y1-y0)/H});}g=[];};
+   for(const p of l.parts.sort((a,b)=>a.x0-b.x0)){if(g.length&&p.x0-g[g.length-1].x1>l.h*1.5)flush();g.push(p);}flush();
+  }
+  return out.sort((a,b)=>b.h-a.h).slice(0,80);
+ }
  async function autoProcess(){
   const session=serial;
   await autoDetect(true);
@@ -320,7 +351,19 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
     status.textContent='Detecting OSD · frame '+(i+1)+' of '+times.length+'…';
     await seek(t);const image=detectionImage();
     const {data}=await w.recognize(image,{}, {blocks:true,text:true});
-    frames.push(frameCandidates(data,image.width,image.height));
+    const candidates=frameCandidates(data,image.width,image.height);
+    if(candidates.filter(b=>b.key).length<4){
+     await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789.:+-VA%MWKPHDBm'});
+     for(const b of characterRegions(image).slice(0,30)){
+      if(cancelled||serial!==session)break;
+      const {data:readout}=await w.recognize(crop(b));
+      const text=String(readout.text||'').trim().replace(/\s/g,'');
+      const key=guessOsdField(text);
+      if(key&&readout.confidence>=55)candidates.push({...b,text,key,conf:readout.confidence});
+     }
+     await w.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:''});
+    }
+    frames.push(candidates);
     $('dvr-progress').value=(i+1)/times.length;
    }
    if(cancelled)throw Error('Auto detection cancelled. Existing boxes were preserved.');
