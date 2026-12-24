@@ -154,8 +154,6 @@ export function analogCandidates(rows,grid,image){
    // Include a limited amount of blank left padding for right-aligned numbers.
    let scanStart=start;while(scanStart>0&&start-scanStart<2&&row[scanStart-1].code===32)scanStart--;
    rect.scanStart=scanStart;rect.scanEnd=end;
-   rect.anchorBefore=keysByPrefix[prev]||prev===1||prev===0x1f?prev:null;
-   rect.anchorAfter=keysBySuffix[next]||next===12||next===15?next:null;
    if(rect.w>0&&rect.h>0)out.push({...rect,key,text,conf,hits:1,analog:true,uncertain:row.slice(start,end).some(v=>v.uncertain||(key==='rssiDbm'&&v.margin<.025))});
   }
  }
@@ -172,13 +170,8 @@ export function analogCandidates(rows,grid,image){
 export function readAnalogNumber(image,grid,font,region){
  const cell=new Float32Array(N);
  if(region.arrow){const masks=compile(font).filter(v=>v.code>=0x60&&v.code<=0x6f);sampleCell(image,grid,region.gridStart,region.gridRow,cell);const v=bestGlyph(cell,masks);return {text:String(((8-(v.code-0x60)+16)%16)*22.5),confidence:v.score>.25?80:0};}
- const allMasks=compile(font),masks=allMasks.filter(v=>numCodes.has(v.code)),digits=[],scores=[];let uncertain=false;
- let start=region.scanStart??region.gridStart,end=region.scanEnd??region.gridEnd;
- // Extend only into adjacent cells whose best unrestricted glyph is numeric.
- const numericAt=c=>{if(c<0||c>=30)return false;sampleCell(image,grid,c,region.gridRow,cell);const q=bestGlyph(cell,allMasks);return numCodes.has(q.code)&&q.score>=.34&&q.margin>=.025;};
- if(region.anchorAfter!=null){start=region.gridStart;while(start>Math.max(0,region.gridStart-3)&&numericAt(start-1))start--;}
- if(region.anchorBefore!=null){end=region.gridEnd;while(end<Math.min(30,region.gridEnd+3)&&numericAt(end))end++;}
- for(let c=start;c<end;c++){
+ const masks=compile(font).filter(v=>numCodes.has(v.code)),digits=[],scores=[];let uncertain=false;
+ for(let c=region.scanStart??region.gridStart;c<(region.scanEnd??region.gridEnd);c++){
   sampleCell(image,grid,c,region.gridRow,cell);
   const v=bestGlyph(cell,masks);
   const optional=c<region.gridStart||c>=region.gridEnd;
