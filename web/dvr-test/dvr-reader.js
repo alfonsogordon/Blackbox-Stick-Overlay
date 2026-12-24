@@ -160,7 +160,7 @@ function validateBattery(values, state){
 
 export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>false){
  const $=id=>root.querySelector('#'+id);
- root.innerHTML='<label for="dvr-file">DVR recording or OSD screenshot</label><input id="dvr-file" type="file" accept="video/*,image/*,.mp4,.mov,.avi,.mkv"><div class="small">Video stays on your device. The first OCR scan downloads its recognition engine and English model.</div><img id="dvr-still" style="display:none" alt=""><video id="dvr-video" muted playsinline preload="auto" style="display:none"></video><canvas id="dvr-frame" style="width:100%;display:block;background:#07111a;border:1px solid #48647b;border-radius:8px;touch-action:none;margin-top:10px;cursor:crosshair"></canvas><label for="dvr-seek">Select a clear OSD frame</label><input id="dvr-seek" type="range" min="0" max="1" step=".05" value="0" disabled><div class="small" id="dvr-time">0.0 s</div><label for="dvr-engine">Recognition engine</label><select id="dvr-engine"><option value="auto">Auto (analogue grid first)</option><option value="analog">Betaflight analogue grid</option><option value="ocr">Generic text OCR (digital / other)</option></select><button id="dvr-auto" type="button" disabled style="margin-top:10px">Auto Detect OSD</button><div class="small">Analogue mode matches the actual Betaflight glyphs and unit symbols. Generic OCR remains available for other OSDs. Review the suggested fields before adding.</div><div class="two" style="margin-top:10px"><button id="dvr-jump-preview" type="button" disabled>View overlay preview</button><button id="dvr-quick-export" type="button" disabled>Export overlay</button></div><div id="dvr-suggestions" hidden></div><label for="dvr-field">OSD value to capture</label><select id="dvr-field"></select><div class="small">Drag a tight box around the number (exclude icons and adjacent values). Choose a field, then repeat to add more.</div><div id="dvr-regions" style="margin-top:8px"></div><div class="two"><div><label for="dvr-rate">Scan rate</label><select id="dvr-rate"><option value="1">1 sample/s</option><option value="2" selected>2 samples/s</option><option value="4">4 samples/s</option></select></div><div><label for="dvr-preprocess">OSD contrast</label><select id="dvr-preprocess"><option value="light">White OSD (threshold)</option><option value="dark">Dark OSD (threshold)</option><option value="grey">Grayscale</option></select></div></div><div class="two" style="margin-top:10px"><button id="dvr-test" type="button" disabled>Preview this frame</button><button id="dvr-scan" type="button" disabled>Create animated overlay</button><button id="dvr-cancel" type="button" disabled>Cancel scan</button><button id="dvr-clear" type="button">Clear boxes</button></div><details style="margin-top:10px"><summary>OSD box profiles</summary><label for="dvr-profile">Profile name</label><input id="dvr-profile" placeholder="e.g. BoxPro 16:9"><div class="two" style="margin-top:8px"><button id="dvr-save" type="button">Save boxes</button><button id="dvr-restore" type="button">Load boxes</button></div></details><progress id="dvr-progress" max="1" value="0" style="width:100%;margin-top:12px"></progress><div id="dvr-message" class="small" role="status" aria-live="polite" style="white-space:pre-wrap">Choose a DVR to begin.</div>';
+ root.innerHTML='<label for="dvr-file">DVR recording or OSD screenshot</label><input id="dvr-file" type="file" accept="video/*,image/*,.mp4,.mov,.avi,.mkv"><div class="small">Video stays on your device. The first OCR scan downloads its recognition engine and English model.</div><img id="dvr-still" style="display:none" alt=""><video id="dvr-video" muted playsinline preload="auto" style="display:none"></video><canvas id="dvr-frame" style="width:100%;display:block;background:#07111a;border:1px solid #48647b;border-radius:8px;touch-action:none;margin-top:10px;cursor:crosshair"></canvas><label for="dvr-seek">Select a clear OSD frame</label><input id="dvr-seek" type="range" min="0" max="1" step=".05" value="0" disabled><div class="small" id="dvr-time">0.0 s</div><label for="dvr-engine">Recognition engine</label><select id="dvr-engine"><option value="auto">Automatic OSD recognition</option><option value="analog">Betaflight analogue grid</option><option value="ocr">Generic text OCR (digital / other)</option></select><button id="dvr-auto" type="button" disabled style="margin-top:10px">Auto Detect OSD</button><div class="small">Automatic recognition combines glyph matching and text recognition, then adds identified telemetry.</div><div class="two" style="margin-top:10px"><button id="dvr-jump-preview" type="button" disabled>View overlay preview</button><button id="dvr-quick-export" type="button" disabled>Export overlay</button></div><div id="dvr-suggestions" hidden></div><label for="dvr-field">OSD value to capture</label><select id="dvr-field"></select><div class="small">Drag a tight box around the number (exclude icons and adjacent values). Choose a field, then repeat to add more.</div><div id="dvr-regions" style="margin-top:8px"></div><div class="two"><div><label for="dvr-rate">Scan rate</label><select id="dvr-rate"><option value="1">1 sample/s</option><option value="2" selected>2 samples/s</option><option value="4">4 samples/s</option></select></div><div><label for="dvr-preprocess">OSD contrast</label><select id="dvr-preprocess"><option value="light">White OSD (threshold)</option><option value="dark">Dark OSD (threshold)</option><option value="grey">Grayscale</option></select></div></div><div class="two" style="margin-top:10px"><button id="dvr-test" type="button" disabled>Preview this frame</button><button id="dvr-scan" type="button" disabled>Create animated overlay</button><button id="dvr-cancel" type="button" disabled>Cancel scan</button><button id="dvr-clear" type="button">Clear boxes</button></div><details style="margin-top:10px"><summary>OSD box profiles</summary><label for="dvr-profile">Profile name</label><input id="dvr-profile" placeholder="e.g. BoxPro 16:9"><div class="two" style="margin-top:8px"><button id="dvr-save" type="button">Save boxes</button><button id="dvr-restore" type="button">Load boxes</button></div></details><progress id="dvr-progress" max="1" value="0" style="width:100%;margin-top:12px"></progress><div id="dvr-message" class="small" role="status" aria-live="polite" style="white-space:pre-wrap">Choose a DVR to begin.</div>';
  const v=$('dvr-video'),still=$('dvr-still'),canvas=$('dvr-frame'),ctx=canvas.getContext('2d'),select=$('dvr-field'),status=$('dvr-message');
  for(const [key,[label,unit]] of Object.entries(fields))select.add(new Option(label+(unit?' ('+unit+')':''),key));
  let boxes=[],suggestions=[],drag=null,url=null,busy=false,cancelled=false,worker=null,serial=0,isStill=false,analogFonts=null,analogGrid=null,hasFullScan=false,liveTask=null;
@@ -253,7 +253,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
   c.width=Math.max(1,Math.round(videoWidth()*scale));c.height=Math.max(1,Math.round(videoHeight()*scale));
   const cx=c.getContext('2d',{willReadFrequently:true});cx.imageSmoothingEnabled=false;cx.drawImage(source(),0,0,c.width,c.height);
   const pixels=cx.getImageData(0,0,c.width,c.height),a=pixels.data,mode=$('dvr-preprocess').value;
-  for(let i=0;i<a.length;i+=4){const lum=.299*a[i]+.587*a[i+1]+.114*a[i+2];const n=mode==='grey'?255-lum:mode==='dark'?(lum<70?0:255):(lum>180?0:255);a[i]=a[i+1]=a[i+2]=n}
+  for(let i=0;i<a.length;i+=4){const lum=.299*a[i]+.587*a[i+1]+.114*a[i+2];const n=mode==='grey'?255-lum:mode==='dark'?(lum<70?0:255):(Math.max(a[i],a[i+1],a[i+2])>180?0:255);a[i]=a[i+1]=a[i+2]=n}
   cx.putImageData(pixels,0,0);return c;
  }
  async function autoProcess(){
@@ -272,6 +272,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
   if(busy||isExporting()||!validFrame())return;
   busy=true;cancelled=false;controls();$('dvr-progress').value=0;
   const start=isStill?0:v.currentTime,session=serial;
+  let glyphFields=[];
   try{
    if(liveTask)await liveTask.catch(()=>{});
    if($('dvr-engine').value!=='ocr'){
@@ -285,7 +286,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
        analogGrid={...grid,refWidth:im.width,refHeight:im.height};
        if(whole&&!isStill){
         const groups=new Map();
-        const n=Math.min(60,Math.max(8,Math.ceil(v.duration)));
+        const n=8;
         for(let i=0;i<n;i++){
          if(cancelled||session!==serial)return;
          await seek((v.duration-.02)*(i+.37)/n);
@@ -301,11 +302,11 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
         const used=new Set();found=[];
         for(const a of ranked){const key=canonicalKey(a[0].key);if(used.has(key))continue;used.add(key);a.sort((x,y)=>y.conf-x.conf);found.push({...a[0],hits:a.length});}
        }
-       suggestions=found;showSuggestions();$('dvr-progress').value=1;
-       status.textContent='Analogue grid detected · '+grid.rows+' rows · '+grid.fontName+' font · '+found.filter(b=>b.key).length+' suggested fields. Review their values before adding.';return;
+       glyphFields=found;
+       status.textContent='Glyph matching complete · '+found.filter(b=>b.key).length+' fields. Checking remaining OSD…';
       }
      }
-     if($('dvr-engine').value==='analog')throw Error('No reliable analogue grid found. Try a clear frame or generic OCR.');
+     if($('dvr-engine').value==='analog'){suggestions=glyphFields;return;}
     }catch(e){if($('dvr-engine').value==='analog')throw e;}
    }
    const w=await getWorker(),end=isStill?0:Math.max(0,v.duration-.02);
@@ -323,10 +324,11 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
     $('dvr-progress').value=(i+1)/times.length;
    }
    if(cancelled)throw Error('Auto detection cancelled. Existing boxes were preserved.');
-   suggestions=mergeCandidates(frames);
+   const known=new Set(glyphFields.map(b=>canonicalKey(b.key)));
+   suggestions=[...glyphFields,...mergeCandidates(frames).filter(b=>b.key&&!known.has(canonicalKey(b.key)))];
    showSuggestions();
    status.textContent=suggestions.length?'Detected '+suggestions.length+' possible OSD regions. Review the yellow boxes and choose their fields.':'No consistent OSD text found. Try a clearer flying frame, another contrast mode, or draw boxes manually.';
-  }catch(e){status.textContent=e.message||String(e)}
+  }catch(e){suggestions=glyphFields;status.textContent=e.message||String(e)}
   finally{
    try{if(validFrame())await seek(start)}catch(e){}
    busy=false;controls();
