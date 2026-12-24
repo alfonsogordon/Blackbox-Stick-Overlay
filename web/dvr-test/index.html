@@ -225,10 +225,10 @@ import {loadBinary, sampleBinary, getBinaryFields, sampleBinaryFields, getBinary
 import {createMovPng,movPngStructure} from '../mov-png.js';
 import {matchDjiMotion} from '../dji-motion-match.js';
 import {matchGoProMotion} from '../gopro-motion-match.js?v=1.0.1';
-import {createDvrReader,fields as dvrFields} from './dvr-reader.js?v=overlay3';
+import {createDvrReader,fields as dvrFields} from './dvr-reader.js?v=overlay4';
 'use strict';
 const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d');
-let dvrMode=false,dvrReader=null,dvrStaticFrame=false;
+let dvrMode=false,dvrReader=null,dvrStaticFrame=false,dvrPreviewClip=false;
 let telemetryRows=[],telemetryNames=[],telemetryWidgets=[],stickLayout=[{x:.25,y:.5,scale:1,visible:true},{x:.75,y:.5,scale:1,visible:true}],samples=[],duration=0,time=0,playing=false,last=0,recording=false,binaryMode=false,binaryBuffer=null,flightCount=0,demoMode=false,exportTarget="both";const artwork={pointer:null,trail:null,background:null,cross:null};
 // SQ Easter egg: baked-in faces, independent of uploaded custom artwork.
 const sqFaces={happy:new Image(),shocked:new Image()};
@@ -1899,7 +1899,7 @@ function updateSyncLeadTiming(){
  }
 }
 function totalTime(){return (+$('lead').value||0)+duration+(+$('tail').value||0)}
-function updateTimingInfo(){if(dvrMode){$('timinginfo').textContent=dvrStaticFrame?'Static frame overlay · export a transparent PNG. Scan a DVR to create an animated timeline.':'DVR timeline · '+duration.toFixed(2)+' s. Export at 00:00 over the matching footage; no log sync needed.';return;}const lead=Math.max(0,+$('lead').value||0),tail=Math.max(0,+$('tail').value||0),fi=Math.max(0,+$('fadein').value||0),fo=Math.max(0,+$('fadeout').value||0),total=lead+duration+tail;const fmt=x=>x.toFixed(1)+'s';$('timinginfo').innerHTML='<strong>Export duration: '+fmt(total)+'</strong><div style="margin-top:5px">Lead-in '+fmt(lead)+' + flight log '+fmt(duration)+' + lead-out '+fmt(tail)+'</div><div style="margin-top:5px">First logged movement starts at <strong>'+fmt(lead)+'</strong> in the exported video. Fade-in '+fmt(fi)+' / fade-out '+fmt(fo)+' change opacity only.</div><div style="margin-top:7px">Sync tip: align the start of your Blackbox recording with <strong>'+fmt(lead)+'</strong> on the exported overlay timeline (then adjust against your flight footage if needed).</div>';
+function updateTimingInfo(){if(dvrMode){$('timinginfo').textContent=dvrStaticFrame?'Static frame overlay · export a transparent PNG. Scan a DVR to create an animated timeline.':dvrPreviewClip?'Short playable preview · '+duration.toFixed(2)+' s. Scan full DVR for video export.':'DVR timeline · '+duration.toFixed(2)+' s. Export at 00:00 over the matching footage; no log sync needed.';return;}const lead=Math.max(0,+$('lead').value||0),tail=Math.max(0,+$('tail').value||0),fi=Math.max(0,+$('fadein').value||0),fo=Math.max(0,+$('fadeout').value||0),total=lead+duration+tail;const fmt=x=>x.toFixed(1)+'s';$('timinginfo').innerHTML='<strong>Export duration: '+fmt(total)+'</strong><div style="margin-top:5px">Lead-in '+fmt(lead)+' + flight log '+fmt(duration)+' + lead-out '+fmt(tail)+'</div><div style="margin-top:5px">First logged movement starts at <strong>'+fmt(lead)+'</strong> in the exported video. Fade-in '+fmt(fi)+' / fade-out '+fmt(fo)+' change opacity only.</div><div style="margin-top:7px">Sync tip: align the start of your Blackbox recording with <strong>'+fmt(lead)+'</strong> on the exported overlay timeline (then adjust against your flight footage if needed).</div>';
  if(telemetryNames?.length&&!demoMode){
   const section=recordedArmedRange();
   $('timinginfo').innerHTML+='<div style="margin-top:7px"><strong>Recorded armed duration:</strong> '+(section?section.duration.toFixed(3)+'s; full log '+duration.toFixed(3)+'s; difference '+(duration-section.duration).toFixed(3)+'s':'No complete arm/disarm flags recorded')+'</div>';
@@ -2044,7 +2044,7 @@ function resolvedExportName(target,range=null){
  return safeExportName(base)||'blackbox-sticks-'+target;
 }
 function exportFilenamePreview(range=null){
- if(dvrMode&&dvrStaticFrame){$('exportfilenamepreview').textContent='Downloads as: '+resolvedExportName('both')+'.png';return;}
+ if(dvrMode&&(dvrStaticFrame||dvrPreviewClip)){$('exportfilenamepreview').textContent='Downloads as: '+resolvedExportName('both')+'.png';return;}
  const format=$('videoformat').value;
  const choices=$('exportsticks').value==='separate'?['left','right']:[$('exportsticks').value];
  const names=choices.map(target=>{
@@ -2614,7 +2614,7 @@ function renderExportMappedFrame(t,target,out,range){
  renderExportFrame(t,target,out);
 }
 function syncExportRangeControls(){
- if(dvrMode&&dvrStaticFrame){$('exportrangeinputs').hidden=true;$('exportrangestatus').textContent='Single frame · PNG only. Scan a video for animated export.';return;}
+ if(dvrMode&&(dvrStaticFrame||dvrPreviewClip)){$('exportrangeinputs').hidden=true;$('exportrangestatus').textContent=dvrStaticFrame?'Single frame · PNG only.':'Short playback preview · scan full DVR for video export.';return;}
  if(dvrMode&&$('exportrangemode').value==='full'){$('exportrangeinputs').hidden=true;$('exportrangestatus').textContent='Full DVR: '+formatExportTime(duration)+' · starts at video 00:00.';return;}
  const mode=$('exportrangemode').value;
  $('exportrangeinputs').hidden=mode!=='custom';
@@ -2736,7 +2736,7 @@ function prepareMovPngFrame(canvas){
  }
  context.putImageData(frame,0,0);
 }
-async function exportVideo(target){if(dvrMode&&dvrStaticFrame){$('status').textContent='This is a single frame. Export PNG or scan the full DVR to create video.';return;}if(((!samples.length&&!binaryMode)&&!(dvrMode&&telemetryRows.length))||recording||(dvrMode&&dvrReader?.isBusy())){exportDebug('Export skipped: no source, scan running, or export already running','WARN');return;}
+async function exportVideo(target){if(dvrMode&&(dvrStaticFrame||dvrPreviewClip)){$('status').textContent='Scan the full DVR before exporting video. A PNG of the preview is available now.';return;}if(((!samples.length&&!binaryMode)&&!(dvrMode&&telemetryRows.length))||recording||(dvrMode&&dvrReader?.isBusy())){exportDebug('Export skipped: no source, scan running, or export already running','WARN');return;}
  let range;try{range=exportSelectedRange()}catch(e){exportDebugError('Invalid export range',e);$('status').textContent=e.message;$('exportrangesettings').open=true;return}
  if(!customExportFilename)resetExportFilename(range);
  exportDebug('Settings: format='+$('videoformat').value+', target='+target+', resolution='+$('size').value+', FPS='+$('fps').value+', range='+range.start.toFixed(3)+'-'+range.end.toFixed(3)+'s, compression='+$('movcompression').value+', input='+(binaryMode?'BBL/BFL':'CSV'))
@@ -5933,7 +5933,7 @@ function refreshDvrPreview(){
  video.style.display=show?'block':'none';
  $('previewphoto').style.display=!show&&$('dvr-source-background').checked&&previewImageUrl&&!dvrPreviewSource?'block':'none';
  if(show&&video.readyState>=1){
-  const t=dvrStaticFrame?dvrPreviewTime:Math.min(video.duration||0,time);
+  const t=Math.min(video.duration||0,(dvrStaticFrame||dvrPreviewClip?dvrPreviewTime:0)+(dvrStaticFrame?0:time));
   if(Number.isFinite(t)&&Math.abs(video.currentTime-t)>(playing?.35:.04))video.currentTime=t;
   if(playing&&!dvrStaticFrame&&!recording){if(video.paused)video.play().catch(()=>{})}else if(!video.paused)video.pause();
  }else if(!video.paused)video.pause();
@@ -5943,22 +5943,22 @@ function refreshDvrPreview(){
  const stamp=JSON.stringify(values);if(stamp!==dvrReadoutStamp){dvrReadoutStamp=stamp;readout.replaceChildren(...values.map(([label,value])=>{
   const div=document.createElement('div');div.style.cssText='display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #314456;padding:5px 0;font-size:12px';const a=document.createElement('span'),b=document.createElement('strong');a.textContent=label;b.textContent=value;div.append(a,b);return div;
  }))}
- caption.textContent=values.length?(dvrStaticFrame?'Recognised values · selected frame':'Recognised values · '+formatExportTime(time)):'Detect OSD and create an overlay to see its values here.';
+ caption.textContent=values.length?(dvrStaticFrame?'Recognised values · selected frame':(dvrPreviewClip?'Short preview · ':'Recognised values · ')+formatExportTime(time)):'Detect OSD and create an overlay to see its values here.';
 }
 function setupDvrSource(){
  const mode=$('source-mode');
  const sourceVideo=document.createElement('video');sourceVideo.id='dvr-preview-video';sourceVideo.muted=true;sourceVideo.playsInline=true;sourceVideo.preload='auto';sourceVideo.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;display:none;z-index:0';$('previewframe').prepend(sourceVideo);
  const quick=document.createElement('div');quick.id='dvr-preview-tools';quick.hidden=true;quick.style.cssText='margin-top:10px;padding:10px;border:1px solid #48647b;border-radius:8px';
- quick.innerHTML='<label style="display:flex;align-items:center;gap:8px"><input id="dvr-source-background" type="checkbox" style="width:auto"> Show original DVR behind overlay (preview only)</label><div id="dvr-readout-caption" class="small" style="margin:8px 0"></div><div id="dvr-readout" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0 12px"></div>';
- $('previewframe').after(quick);$('dvr-source-background').onchange=refreshDvrPreview;sourceVideo.onloadedmetadata=refreshDvrPreview;
+ quick.innerHTML='<label style="display:flex;align-items:center;gap:8px"><input id="dvr-source-background" type="checkbox" checked style="width:auto"> Show original DVR behind overlay (preview only)</label><div id="dvr-playback-help" class="small" style="margin-top:8px"></div><button id="dvr-full-scan-preview" type="button" hidden style="margin-top:8px">Scan full DVR for video export</button><div id="dvr-readout-caption" class="small" style="margin:8px 0"></div><div id="dvr-readout" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0 12px"></div>';
+ ($('preview-dock')||$('previewframe')).after(quick);const playbackControls=$('play').closest('.controls');if(playbackControls)$('previewframe').after(playbackControls);$('dvr-full-scan-preview').onclick=()=>{$('dvr-scan').click();if(dvrReader.isBusy()){$('dvr-full-scan-preview').disabled=true;$('dvr-playback-help').textContent='Scanning full DVR…'}};$('dvr-source-background').onchange=refreshDvrPreview;sourceVideo.onloadedmetadata=refreshDvrPreview;
  dvrReader=createDvrReader($('dvrreader'),result=>{
   if(!dvrMode||recording)return;
   const hadData=telemetryRows.length>0,saved=hadData?captureUserPreset().widgets:[];
-  dvrStaticFrame=!!result.staticFrame;dvrPreviewTime=result.sourceTime||0;
+  dvrStaticFrame=!!result.staticFrame;dvrPreviewClip=!!result.previewClip;dvrPreviewTime=result.sourceTime||0;
   if(result.videoUrl&&dvrPreviewSource!==result.videoUrl){dvrPreviewSource=result.videoUrl;sourceVideo.src=dvrPreviewSource;}else if(!result.videoUrl){dvrPreviewSource='';sourceVideo.removeAttribute('src');sourceVideo.load();}
   playing=false;demoMode=false;binaryMode=false;binaryBuffer=null;samples=[];duration=result.duration;time=0;
-  $('play').textContent='▶ Play';$('play').disabled=dvrStaticFrame;$('scrub').disabled=dvrStaticFrame;
-  if(!hadData){const a=result.aspect||16/9;$('canvasformat').value=a<.67?'9:16':a<.9?'3:4':a<1.46?'4:3':'16:9';configureCanvas();$('betapreset').value='classic';$('previewvisible').checked=false;}
+  $('play').textContent='▶ Play';$('play').disabled=dvrStaticFrame;$('scrub').disabled=dvrStaticFrame;$('play').title=dvrStaticFrame?'A screenshot has no moving frames. Upload DVR video to play.':'';
+  if(!hadData){$('dvr-source-background').checked=!result.staticFrame;const a=result.aspect||16/9;$('canvasformat').value=a<.67?'9:16':a<.9?'3:4':a<1.46?'4:3':'16:9';configureCanvas();$('betapreset').value='classic';$('previewvisible').checked=false;}
   if(result.previewImage&&result.previewImage.startsWith('data:image/jpeg;base64,')){previewImageUrl=result.previewImage;$('previewphoto').src=previewImageUrl;syncPreviewPhoto();}
   $('lead').value=$('tail').value=$('fadein').value=$('fadeout').value='0';
   $('exportrangemode').value='full';$('exportout').value=formatExportTime(duration);
@@ -5978,19 +5978,22 @@ function setupDvrSource(){
   stickLayout.forEach(st=>st.visible=false);syncStickControls();
   if($('quadshow'))$('quadshow').checked=false;if($('flighttimershow'))$('flighttimershow').checked=false;
   $('hudmotion').checked=false;$('hudmotionsource').value='off';
-  $('video').disabled=dvrStaticFrame;$('video').textContent=dvrStaticFrame?'Video requires full DVR scan':'Export animated overlay';$('png').disabled=false;syncExportRangeControls();if(!hadData)resetExportFilename();else exportFilenamePreview();
-  $('status').textContent=dvrStaticFrame?'Overlay ready · '+result.cols.length+' recognised fields · choose your theme and Export transparent PNG.':'DVR ready · '+duration.toFixed(2)+'s · '+result.cols.length+' recognised fields · Export animated overlay.';
+  $('video').disabled=dvrStaticFrame||dvrPreviewClip;$('video').textContent=dvrStaticFrame||dvrPreviewClip?'Video requires full DVR scan':'Export animated overlay';$('png').disabled=false;syncExportRangeControls();if(!hadData)resetExportFilename();else exportFilenamePreview();
+  $('status').textContent=dvrStaticFrame?'Overlay ready · screenshot · Export transparent PNG.':dvrPreviewClip?'Playable '+duration.toFixed(1)+'s preview ready · press Play. Scan full DVR for video export.':'DVR ready · '+duration.toFixed(2)+'s · '+result.cols.length+' recognised fields · press Play or export.';
+  $('dvr-playback-help').textContent=dvrStaticFrame?'Screenshot only — upload a DVR video to play.':dvrPreviewClip?'Play this '+duration.toFixed(1)+'-second scanned preview. Scan the full DVR to export the whole video.':'Play or scrub the full DVR timeline.';$('dvr-full-scan-preview').hidden=!dvrPreviewClip;$('dvr-full-scan-preview').disabled=false;
   update();window.refreshElementManager?.();
-  if(!result.staticFrame||result.fromScreenshot)$('dvr-quick-export').textContent=result.staticFrame?'Export transparent PNG':'Export animated overlay';else $('dvr-quick-export').textContent='Export preview PNG';
-  $('dvr-quick-export').disabled=false;$('dvr-jump-preview').disabled=false;
- },()=>{if(dvrMode&&!recording){dvrPreviewSource='';sourceVideo.pause();sourceVideo.removeAttribute('src');sourceVideo.load();previewImageUrl='';dvrStaticFrame=false;playing=false;duration=0;time=0;$('dvr-quick-export').disabled=true;$('dvr-jump-preview').disabled=true;setTelemetry([],[]);$('video').disabled=true;$('png').disabled=true;$('play').disabled=true;$('scrub').disabled=true;$('status').textContent='Detect the OSD and add fields to create an overlay.';update()}},()=>recording);
- $('dvr-jump-preview').onclick=()=>{$('preview-dock').scrollIntoView({block:'start',behavior:'smooth'})};
- $('dvr-quick-export').onclick=()=>{if(dvrReader.isBusy()||recording)return;(dvrStaticFrame?$('png'):$('video')).click()};
+  $('dvr-quick-export').textContent=result.staticFrame?'Export transparent PNG':dvrPreviewClip?'Export preview PNG':'Export animated overlay';
+  $('dvr-quick-export').disabled=false;$('dvr-jump-preview').disabled=false;if(!result.staticFrame)requestAnimationFrame(()=>$('previewframe').scrollIntoView({block:'start',behavior:'smooth'}));
+ },()=>{if(dvrMode&&!recording){dvrPreviewSource='';sourceVideo.pause();sourceVideo.removeAttribute('src');sourceVideo.load();previewImageUrl='';dvrStaticFrame=false;dvrPreviewClip=false;playing=false;duration=0;time=0;$('dvr-playback-help').textContent='Create a playback preview from the DVR first.';$('dvr-full-scan-preview').hidden=true;$('dvr-quick-export').disabled=true;$('dvr-jump-preview').disabled=true;setTelemetry([],[]);$('video').disabled=true;$('png').disabled=true;$('play').disabled=true;$('scrub').disabled=true;$('status').textContent='Detect the OSD and add fields to create an overlay.';update()}},()=>recording);
+ const scanStatus=$('dvr-message');
+ new MutationObserver(()=>{if(!dvrPreviewClip)return;const scanning=dvrReader.isBusy();$('dvr-full-scan-preview').disabled=scanning;if(scanning)$('dvr-playback-help').textContent=scanStatus.textContent;else if($('dvr-full-scan-preview').disabled===false)$('dvr-playback-help').textContent=scanStatus.textContent;}).observe(scanStatus,{childList:true,characterData:true,subtree:true});
+ $('dvr-jump-preview').onclick=()=>{$('previewframe').scrollIntoView({block:'start',behavior:'smooth'})};
+ $('dvr-quick-export').onclick=()=>{if(dvrReader.isBusy()||recording)return;(dvrStaticFrame||dvrPreviewClip?$('png'):$('video')).click()};
  mode.addEventListener('change',()=>{
   if(recording||dvrReader.isBusy()){mode.value=dvrMode?'dvr':'log';return}
   if(mode.value==='log'&&dvrMode){mode.value='log';location.href='../';return}
   if(mode.value!=='dvr')return;
-  dvrMode=true;previewImageUrl='';$('previewphoto').removeAttribute('src');quick.hidden=false;document.body.classList.add('dvr-only-mode');playing=false;demoMode=false;binaryMode=false;binaryBuffer=null;samples=[];duration=0;time=0;
+  dvrMode=true;$('dvr-playback-help').textContent='Upload DVR and create a playback preview.';previewImageUrl='';$('previewphoto').removeAttribute('src');quick.hidden=false;document.body.classList.add('dvr-only-mode');playing=false;demoMode=false;binaryMode=false;binaryBuffer=null;samples=[];duration=0;time=0;
   clearCameraAutoSync();clearGoProSync();$('djiautoexport').checked=false;
   $('file').value='';$('flightwrap').style.display='none';
   for(const id of ['file','log-source-label','log-source-hint','cameraautosync','demo'])$(id).style.display='none';
