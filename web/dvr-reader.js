@@ -139,7 +139,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
  const source=()=>isStill?still:v;
  const videoWidth=()=>isStill?still.naturalWidth:v.videoWidth;
  const videoHeight=()=>isStill?still.naturalHeight:v.videoHeight;
- function controls(){const ready=validFrame();$('dvr-auto').disabled=busy||!ready;$('dvr-test').disabled=busy||!ready||!boxes.length;$('dvr-scan').disabled=busy||!validVideo()||!boxes.length;$('dvr-scan').style.display=isStill?'none':'';$('dvr-test').textContent=isStill?'Create static overlay':'Preview this frame';$('dvr-cancel').disabled=!busy;$('dvr-seek').disabled=busy||!validVideo();for(const id of ['dvr-file','dvr-field','dvr-rate','dvr-preprocess','dvr-engine','dvr-clear','dvr-save','dvr-restore'])$(id).disabled=busy;for(const b of root.querySelectorAll('[data-remove], [data-auto-control]'))b.disabled=busy;}
+ function controls(){const ready=validFrame();$('dvr-auto').disabled=busy||!ready;$('dvr-test').disabled=busy||!ready||!boxes.length;$('dvr-scan').disabled=busy||!validVideo()||!boxes.length;$('dvr-scan').style.display=isStill?'none':'';$('dvr-test').textContent=isStill?'Create static overlay':'Create 5-second playback preview';$('dvr-cancel').disabled=!busy;$('dvr-seek').disabled=busy||!validVideo();for(const id of ['dvr-file','dvr-field','dvr-rate','dvr-preprocess','dvr-engine','dvr-clear','dvr-save','dvr-restore'])$(id).disabled=busy;for(const b of root.querySelectorAll('[data-remove], [data-auto-control]'))b.disabled=busy;}
  function render(){
   if(!validFrame())return;
   const w=Math.min(900,videoWidth()),h=Math.round(w*videoHeight()/videoWidth());
@@ -162,7 +162,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
  $('dvr-file').onchange=()=>{if(isExporting())return;onInvalidate();serial++;suggestions=[];analogGrid=null;boxes=[];hasFullScan=false;showSuggestions();list();const file=$('dvr-file').files[0];if(url)URL.revokeObjectURL(url);url=null;v.removeAttribute('src');v.load();still.removeAttribute('src');isStill=!!file&&(/^image\//i.test(file.type)||/\.(png|jpe?g|webp|bmp)$/i.test(file.name));if(file){url=URL.createObjectURL(file);if(isStill){still.src=url;status.textContent='Opening screenshot…'}else{v.src=url;status.textContent='Opening video…'}}controls()};
  still.onload=()=>{if(isStill){status.textContent='Screenshot loaded. Auto Detect OSD, then add fields to create a static PNG overlay.';render();controls()}};
  still.onerror=()=>{if(isStill){status.textContent='Unable to open screenshot.';controls()}};
- v.addEventListener('loadeddata',()=>{if(!validVideo()||v.duration>3600){status.textContent='Use a browser-playable video under one hour.';return}const s=$('dvr-seek');s.max=Math.max(0,v.duration-.02);s.value=0;status.textContent='Auto Detect OSD, add the detected fields, then create your animated overlay.';render();controls()});
+ v.addEventListener('loadeddata',()=>{if(!validVideo()||v.duration>3600){status.textContent='Use a browser-playable video under one hour.';return}const s=$('dvr-seek');s.max=Math.max(0,v.duration-.02);s.value=0;status.textContent='Auto Detect OSD, then preview 5 seconds or scan the full DVR for export.';render();controls()});
  v.addEventListener('error',()=>{status.textContent='This video cannot be decoded by your browser. Try converting to H.264 MP4.';controls()});
  v.addEventListener('seeked',render);$('dvr-seek').oninput=()=>{if(validVideo()&&!busy)v.currentTime=Number($('dvr-seek').value)};
  $('dvr-clear').onclick=()=>{boxes=[];suggestions=[];hasFullScan=false;onInvalidate();showSuggestions();list();render()};
@@ -201,7 +201,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
    const choice=document.createElement('select');choice.dataset.autoControl='1';choice.style.gridColumn='1/-1';choice.setAttribute('aria-label','Field for detection '+(i+1));choice.add(new Option('Ignore / choose field',''));for(const [key,[label,unit]] of Object.entries(fields))choice.add(new Option(label+(unit?' ('+unit+')':''),key));choice.value=b.key;choice.onchange=()=>{b.key=choice.value;render()};
    row.append(name,remove,choice);host.append(row);
   }
-  const apply=document.createElement('button');apply.type='button';apply.textContent='Add fields & preview overlay';apply.dataset.autoControl='1';apply.style.marginTop='10px';const commit=(full)=>{
+  const apply=document.createElement('button');apply.type='button';apply.textContent=isStill?'Add fields & preview overlay':'Preview overlay (5 seconds)';apply.dataset.autoControl='1';apply.style.marginTop='10px';const commit=(full)=>{
    const occupied=new Set(boxes.map(b=>canonicalKey(b.key)));let n=0;const remaining=[];
    for(const b of suggestions){
     if(!b.key){remaining.push(b);continue}
@@ -283,41 +283,41 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
  async function run(test){
   if(busy||isExporting()||!validFrame()||(!test&&!validVideo())||!boxes.length)return;
   if(v.duration>3600){status.textContent='Limit: one hour per scan.';return}
-  const rate=Number($('dvr-rate').value),count=isStill?1:Math.ceil(v.duration*rate),start=isStill?0:v.currentTime,session=serial;
+  const rate=Number($('dvr-rate').value),shortPreview=test&&!isStill,previewLength=shortPreview?Math.min(5,v.duration):0,start=isStill?0:shortPreview?Math.min(v.currentTime,Math.max(0,v.duration-previewLength)):0,count=isStill?1:Math.ceil((shortPreview?previewLength:v.duration)*rate),session=serial;
   if(!test&&count*boxes.filter(b=>!b.analog||!analogGrid).length>30000){status.textContent='Too many OCR operations. Select fewer fields or a lower scan rate.';return}
   if(!test&&count*boxes.filter(b=>!b.analog||!analogGrid).length>1500&&!confirm('This scan needs '+(count*boxes.filter(b=>!b.analog||!analogGrid).length).toLocaleString()+' OCR reads and may take a while. Continue?'))return;
   busy=true;cancelled=false;controls();$('dvr-progress').value=0;
   try{
    const useGrid=boxes.some(b=>b.analog)&&analogGrid;
    if(useGrid&&!analogFonts)analogFonts=(await import('./analog-fonts.js?v=grid1')).fonts;
-   const w=boxes.some(b=>!b.analog||!useGrid)?await getWorker():null,rows=[],hits=boxes.map(()=>0),iterations=test?1:count;
+   const w=boxes.some(b=>!b.analog||!useGrid)?await getWorker():null,rows=[],hits=boxes.map(()=>0),iterations=count;
    const picture=previewImage(),aspect=videoWidth()/videoHeight();
    for(let i=0;i<iterations;i++){
     if(cancelled||serial!==session)throw Error('Cancelled. No partial scan was loaded.');
-    const t=test?start:i/rate;await seek(t);const row=[t],im=useGrid?analogImage():null;
+    const t=isStill?0:start+i/rate;await seek(t);const row=[isStill?0:i/rate],im=useGrid?analogImage():null;
     for(const [j,b] of boxes.entries()){
      if(cancelled)throw Error('Cancelled. No partial scan was loaded.');
      const r=await read(w,b,im);row.push(r.value);if(Number.isFinite(r.value))hits[j]++;
-     if(test)b.result=(Number.isFinite(r.value)?String(r.value):'unreadable')+' · '+r.confidence+'% (OCR: '+(r.text||'blank')+')';
+     if(test&&i===0)b.result=(Number.isFinite(r.value)?String(r.value):'unreadable')+' · '+r.confidence+'% (OCR: '+(r.text||'blank')+')';
     }
     rows.push(row);$('dvr-progress').value=(i+1)/iterations;
-    status.textContent=test?'Diagnostics for selected frame.':'Reading DVR '+(i+1)+' / '+iterations+' · '+Math.round((i+1)/iterations*100)+'%';
+    status.textContent=(isStill?'Reading screenshot':shortPreview?'Building playback preview':'Reading full DVR')+' '+(i+1)+' / '+iterations+' · '+Math.round((i+1)/iterations*100)+'%';
    }
    if(cancelled)throw Error('Cancelled. No partial scan was loaded.');
    const kept=boxes.map((b,i)=>({b,i})).filter(({i})=>hits[i]>0);
    if(!kept.length)throw Error('No recognised values. Test a clear frame first.');
-   const cols=kept.map(({b})=>canonicalKey(b.key)),selected=rows.map(row=>[test?0:row[0],...kept.map(({i})=>row[i+1])]);
+   const cols=kept.map(({b})=>canonicalKey(b.key)),selected=rows.map(row=>[row[0],...kept.map(({i})=>row[i+1])]);
    // Keep missing values as NaN (not zero). The renderer hides them at those timestamps.
    if(test){
     list();
-    if(isStill||!hasFullScan){onLoad({duration:0,staticFrame:true,fromScreenshot:isStill,cols,rows:selected,source:kept.map(({b})=>b.key),rate,aspect,previewImage:picture,videoUrl:isStill?null:url,sourceTime:start});status.textContent=isStill?'Static overlay ready. Choose your theme, then Export transparent PNG.':'Overlay preview ready. Choose Create animated overlay to scan the complete DVR.';}
-    else status.textContent='Frame diagnostics updated. Your full DVR overlay is still loaded.';
+    if(isStill||!hasFullScan){onLoad({duration:isStill?0:previewLength,staticFrame:isStill,previewClip:shortPreview,fromScreenshot:isStill,cols,rows:selected,source:kept.map(({b})=>b.key),rate,aspect,previewImage:picture,videoUrl:isStill?null:url,sourceTime:start});status.textContent=isStill?'Static overlay ready. Choose your theme, then Export transparent PNG.':'Playable '+previewLength.toFixed(1)+'s overlay preview ready. Press Play. Scan full DVR for video export.';}
+    else status.textContent='Your full DVR overlay is still loaded. Use its Play and timeline controls.';
     return;
    }
    onLoad({duration:v.duration,staticFrame:false,cols,rows:selected,source:kept.map(({b})=>b.key),rate,aspect,previewImage:picture,videoUrl:isStill?null:url,sourceTime:start});hasFullScan=true;
    status.textContent='Animated overlay ready! '+rows.length+' timestamped samples.\n'+boxes.map((b,i)=>fields[b.key][0]+': '+Math.round(hits[i]/rows.length*100)+'% readable').join('\n')+'\nChoose Export animated overlay here or in the preview panel.';
   }catch(e){status.textContent=e.message||String(e)}
-  finally{busy=false;controls();if(validFrame()){if(!isStill)$('dvr-seek').value=Math.min(v.currentTime,Number($('dvr-seek').max));render()}}
+  finally{busy=false;controls();if(validFrame()){if(shortPreview)try{await seek(start)}catch(_){}if(!isStill)$('dvr-seek').value=Math.min(v.currentTime,Number($('dvr-seek').max));render()}}
  }
  $('dvr-test').onclick=()=>run(true);$('dvr-scan').onclick=()=>run(false);$('dvr-cancel').onclick=()=>{cancelled=true;status.textContent='Cancelling after the current read…'};
  controls();
