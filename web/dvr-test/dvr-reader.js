@@ -1,4 +1,4 @@
-import {grayImage,fitAnalogGrid,readAnalogGrid,analogCandidates,readAnalogNumber} from './analog-osd.js?v=grid3';
+import {grayImage,fitAnalogGrid,readAnalogGrid,analogCandidates,readAnalogNumber} from './analog-osd.js?v=grid4';
 // DVR-only experimental numeric OSD reader. All video decoding/OCR happens in the browser.
 export const fields={
  vbat:['Pack voltage','V',0,60,1,'v'],vbatCellVoltage:['Cell voltage','V',0,5.5,2,'v'],
@@ -239,7 +239,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
    for(const b of suggestions){
     if(!b.key){remaining.push(b);continue}
     if(occupied.has(canonicalKey(b.key))){remaining.push(b);continue}
-    boxes.push({key:b.key,x:b.x,y:b.y,w:b.w,h:b.h,...(b.analog?{analog:true,gridRow:b.gridRow,gridStart:b.gridStart,gridEnd:b.gridEnd,scanStart:b.scanStart,scanEnd:b.scanEnd,arrow:!!b.arrow}: {})});occupied.add(canonicalKey(b.key));n++;
+    boxes.push({key:b.key,x:b.x,y:b.y,w:b.w,h:b.h,...(b.analog?{analog:true,gridRow:b.gridRow,gridStart:b.gridStart,gridEnd:b.gridEnd,scanStart:b.scanStart,scanEnd:b.scanEnd,anchorBefore:b.anchorBefore,anchorAfter:b.anchorAfter,arrow:!!b.arrow}: {})});occupied.add(canonicalKey(b.key));n++;
    }
    suggestions=remaining;showSuggestions();list();render();
    status.textContent=n?'Added '+n+' detected fields. Building overlay preview…':'Choose a field that has not already been assigned.';if(n||boxes.length){hasFullScan=false;onInvalidate();run(!full)}
