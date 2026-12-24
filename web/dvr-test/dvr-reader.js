@@ -1,4 +1,4 @@
-import {grayImage,fitAnalogGrid,readAnalogGrid,analogCandidates,readAnalogNumber} from './analog-osd.js?v=activearea1';
+import {grayImage,fitAnalogGrid,readAnalogGrid,analogCandidates,readAnalogNumber} from './analog-osd.js?v=variablewidth2';
 // DVR-only experimental numeric OSD reader. All video decoding/OCR happens in the browser.
 export const fields={
  vbat:['Pack voltage','V',0,60,1,'v'],vbatCellVoltage:['Cell voltage','V',0,5.5,2,'v'],
@@ -329,14 +329,14 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
          const frame=analogImage(),g=scaledGrid(frame);
          for(const b of analogCandidates(readAnalogGrid(frame,g,analogFonts[grid.fontName]),g,frame)){
           if(!b.key)continue;
-          const id=canonicalKey(b.key)+':'+b.gridRow+':'+(b.anchorAfter!=null?b.gridEnd:b.gridStart);
+          const id=canonicalKey(b.key)+':'+b.gridRow+':'+(b.anchorAfter!=null?b.gridEnd:b.anchorBefore!=null?b.anchorBefore:b.gridStart);
           const a=groups.get(id)||[];a.push(b);groups.set(id,a);
          }
          status.textContent='Discovering OSD across DVR · '+(i+1)+' / '+n;
         }
         const ranked=[...groups.values()].filter(a=>a.length>=2).sort((a,b)=>b.length-a.length);
         const used=new Set();found=[];
-        for(const a of ranked){const key=canonicalKey(a[0].key);if(used.has(key))continue;used.add(key);a.sort((x,y)=>y.conf-x.conf);found.push({...a[0],hits:a.length});}
+        for(const a of ranked){const key=canonicalKey(a[0].key);if(used.has(key))continue;used.add(key);a.sort((x,y)=>y.conf-x.conf);found.push({...a[0],scanStart:Math.min(...a.map(b=>b.scanStart??b.gridStart)),scanEnd:Math.max(...a.map(b=>b.scanEnd??b.gridEnd)),hits:a.length});}
        }
        glyphFields=found;
        status.textContent='Glyph matching complete · '+found.filter(b=>b.key).length+' fields. Checking remaining OSD…';
