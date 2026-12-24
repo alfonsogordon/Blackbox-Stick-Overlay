@@ -153,6 +153,8 @@ export function analogCandidates(rows,grid,image){
    const rect=geometry(grid,image,start,end,r);
    // Include a limited amount of blank left padding for right-aligned numbers.
    let scanStart=start;while(scanStart>0&&start-scanStart<2&&row[scanStart-1].code===32)scanStart--;
+   // Betaflight altitude is right-aligned and can gain digits or a minus sign.
+   if(key==='gpsAltitude'||key==='gpsAltitudeFt')scanStart=Math.max(0,end-(key==='gpsAltitude'?7:6));
    rect.scanStart=scanStart;rect.scanEnd=end;
    if(rect.w>0&&rect.h>0)out.push({...rect,key,text,conf,hits:1,analog:true,uncertain:row.slice(start,end).some(v=>v.uncertain||(key==='rssiDbm'&&v.margin<.025))});
   }
@@ -178,6 +180,10 @@ export function readAnalogNumber(image,grid,font,region){
   if(v.score<(optional?.34:.18)){digits.push(' ');continue}
   digits.push(String.fromCharCode(v.code));scores.push(v.score);if(v.uncertain||(region.key==='rssiDbm'&&v.margin<.025))uncertain=true;
  }
- const text=digits.join('').trim();
+ let text=digits.join('').trim();
+ if(region.key==='gpsAltitude'||region.key==='gpsAltitudeFt'){
+  // Ignore leading scene/icon matches outside the contiguous right-aligned number.
+  const tail=text.match(/-?\d+(?:\.\d+)?$/);if(tail)text=tail[0];
+ }
  return {text,confidence:/\s/.test(text)||!text?0:uncertain?49:Math.round(Math.min(95,Math.max(0,(scores.reduce((a,b)=>a+b,0)/Math.max(1,scores.length))*165)))};
 }
