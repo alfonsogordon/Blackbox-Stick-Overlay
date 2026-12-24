@@ -271,18 +271,23 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
     }
    }
    const w=x1-x0+1,h=y1-y0+1;
-   if(n>=3&&h>=2&&h<H*.065&&w<W*.045)parts.push({x0,y0,x1:x1+1,y1:y1+1,h});
+   if(n>=2&&h>=1&&h<H*.065&&w<W*.045)parts.push({x0,y0,x1:x1+1,y1:y1+1,h});
   }
   const lines=[];
-  for(const p of parts.sort((a,b)=>a.y1-b.y1||a.x0-b.x0)){
+  for(const p of parts.filter(p=>p.h>=H*.006).sort((a,b)=>b.h-a.h||a.y1-b.y1)){
    let l=lines.find(l=>Math.abs(l.base-p.y1)<Math.max(3,l.h*.4)&&p.h<l.h*2.5&&p.h>l.h*.25);
    if(!l){l={base:p.y1,h:p.h,parts:[]};lines.push(l);}
    l.parts.push(p);l.h=Math.max(l.h,p.h);
   }
+  // Attach punctuation and small unit fragments only to nearby established text lines.
+  for(const p of parts.filter(p=>p.h<H*.006)){
+   const l=lines.filter(l=>p.y1>=l.base-l.h*1.1&&p.y1<=l.base+l.h*.25&&l.parts.some(q=>p.x0-q.x1<l.h*1.5&&q.x0-p.x1<l.h*1.5)).sort((a,b)=>Math.abs(a.base-p.y1)-Math.abs(b.base-p.y1))[0];
+   if(l)l.parts.push(p);
+  }
   const out=[];
   for(const l of lines){
    let g=[];
-   const flush=()=>{if(g.length>=2){const x0=g[0].x0,y0=Math.min(...g.map(p=>p.y0)),x1=Math.max(...g.map(p=>p.x1)),y1=Math.max(...g.map(p=>p.y1));if(x1-x0<W*.32&&y1-y0>=H*.006)out.push({x:x0/W,y:y0/H,w:(x1-x0)/W,h:(y1-y0)/H});}g=[];};
+   const flush=()=>{if(g.length>=2){const x0=g[0].x0,y0=Math.min(...g.map(p=>p.y0)),x1=Math.max(...g.map(p=>p.x1)),y1=Math.max(...g.map(p=>p.y1));if(x1-x0<W*.32&&y1-y0>=H*.006)out.push({x:Math.max(0,x0-2)/W,y:Math.max(0,y0-2)/H,w:(Math.min(W,x1+2)-Math.max(0,x0-2))/W,h:(Math.min(H,y1+2)-Math.max(0,y0-2))/H});}g=[];};
    for(const p of l.parts.sort((a,b)=>a.x0-b.x0)){if(g.length&&p.x0-g[g.length-1].x1>l.h*1.5)flush();g.push(p);}flush();
   }
   return out.sort((a,b)=>b.h-a.h).slice(0,80);
@@ -352,8 +357,8 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
     await seek(t);const image=detectionImage();
     const {data}=await w.recognize(image,{}, {blocks:true,text:true});
     const candidates=frameCandidates(data,image.width,image.height);
-    if(candidates.filter(b=>b.key).length<4){
-     await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789.:+-VA%MWKPHDBm'});
+    if(glyphFields.filter(b=>b.key).length<4&&candidates.filter(b=>b.key).length<4){
+     await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789.:+-VA%MWKPHDBmahvwdB'});
      for(const b of characterRegions(image).slice(0,30)){
       if(cancelled||serial!==session)break;
       const {data:readout}=await w.recognize(crop(b));
