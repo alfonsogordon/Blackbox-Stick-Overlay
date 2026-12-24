@@ -212,7 +212,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
  $('dvr-file').onchange=()=>{if(isExporting())return;onInvalidate();serial++;suggestions=[];analogGrid=null;boxes=[];hasFullScan=false;showSuggestions();list();const file=$('dvr-file').files[0];if(url)URL.revokeObjectURL(url);url=null;v.removeAttribute('src');v.load();still.removeAttribute('src');isStill=!!file&&(/^image\//i.test(file.type)||/\.(png|jpe?g|webp|bmp)$/i.test(file.name));if(file){url=URL.createObjectURL(file);if(isStill){still.src=url;status.textContent='Opening screenshot…'}else{v.src=url;status.textContent='Opening video…'}}controls()};
  still.onload=()=>{if(isStill){status.textContent='Screenshot loaded. Auto Detect OSD, then add fields to create a static PNG overlay.';render();controls()}};
  still.onerror=()=>{if(isStill){status.textContent='Unable to open screenshot.';controls()}};
- v.addEventListener('loadeddata',()=>{if(!validVideo()||v.duration>3600){status.textContent='Use a browser-playable video under one hour.';return}const s=$('dvr-seek');s.max=Math.max(0,v.duration-.02);s.value=0;status.textContent='Auto Detect OSD, then start live preview or scan the full DVR for export.';render();controls();void autoProcess()});
+ v.addEventListener('loadeddata',()=>{if(!validVideo()||v.duration>3600){status.textContent='Use a browser-playable video under one hour.';return}const s=$('dvr-seek');s.max=Math.max(0,v.duration-.02);s.value=0;status.textContent='Automatically detecting OSD and preparing live preview…';render();controls();void autoProcess()});
  v.addEventListener('error',()=>{status.textContent='This video cannot be decoded by your browser. Try converting to H.264 MP4.';controls()});
  v.addEventListener('seeked',render);$('dvr-seek').oninput=()=>{if(validVideo()&&!busy)v.currentTime=Number($('dvr-seek').value)};
  $('dvr-clear').onclick=()=>{boxes=[];suggestions=[];hasFullScan=false;onInvalidate();showSuggestions();list();render()};
@@ -277,13 +277,13 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
   const session=serial;
   await autoDetect(true);
   if(session!==serial||cancelled||!suggestions.length)return;
-  const seen=new Set();
+  const seen=new Set(boxes.map(b=>canonicalKey(b.key)));
   for(const b of suggestions){
    if(!b.key||seen.has(canonicalKey(b.key)))continue;
    seen.add(canonicalKey(b.key));boxes.push({...b});
   }
   suggestions=suggestions.filter(b=>!b.key);showSuggestions();list();render();
-  if(boxes.length)await run(true);
+  if(boxes.length){hasFullScan=false;onInvalidate();await run(true);}
  }
  async function autoDetect(whole=false){
   if(busy||isExporting()||!validFrame())return;
@@ -380,7 +380,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
    if(validFrame()){if(!isStill)$('dvr-seek').value=Math.min(v.currentTime,Number($('dvr-seek').max));render()}
   }
  }
- $('dvr-auto').onclick=()=>autoDetect(false);
+ $('dvr-auto').onclick=()=>autoProcess();
 
  function previewImage(){const c=document.createElement('canvas'),scale=Math.min(1,960/videoWidth());c.width=Math.round(videoWidth()*scale);c.height=Math.round(videoHeight()*scale);c.getContext('2d').drawImage(source(),0,0,c.width,c.height);return c.toDataURL('image/jpeg',.86)}
  function analogImage(frame=source()){const c=document.createElement('canvas');c.width=videoWidth();c.height=videoHeight();const cx=c.getContext('2d',{willReadFrequently:true});cx.drawImage(frame,0,0,c.width,c.height);return grayImage(cx.getImageData(0,0,c.width,c.height).data,c.width,c.height)}
