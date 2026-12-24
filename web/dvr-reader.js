@@ -132,14 +132,14 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
  root.innerHTML='<label for="dvr-file">DVR recording or OSD screenshot</label><input id="dvr-file" type="file" accept="video/*,image/*,.mp4,.mov,.avi,.mkv"><div class="small">Video stays on your device. The first OCR scan downloads its recognition engine and English model.</div><img id="dvr-still" style="display:none" alt=""><video id="dvr-video" muted playsinline preload="auto" style="display:none"></video><canvas id="dvr-frame" style="width:100%;display:block;background:#07111a;border:1px solid #48647b;border-radius:8px;touch-action:none;margin-top:10px;cursor:crosshair"></canvas><label for="dvr-seek">Select a clear OSD frame</label><input id="dvr-seek" type="range" min="0" max="1" step=".05" value="0" disabled><div class="small" id="dvr-time">0.0 s</div><label for="dvr-engine">Recognition engine</label><select id="dvr-engine"><option value="auto">Auto (analogue grid first)</option><option value="analog">Betaflight analogue grid</option><option value="ocr">Generic text OCR (digital / other)</option></select><button id="dvr-auto" type="button" disabled style="margin-top:10px">Auto Detect OSD</button><div class="small">Analogue mode matches the actual Betaflight glyphs and unit symbols. Generic OCR remains available for other OSDs. Review the suggested fields before adding.</div><div class="two" style="margin-top:10px"><button id="dvr-jump-preview" type="button" disabled>View overlay preview</button><button id="dvr-quick-export" type="button" disabled>Export overlay</button></div><div id="dvr-suggestions" hidden></div><label for="dvr-field">OSD value to capture</label><select id="dvr-field"></select><div class="small">Drag a tight box around the number (exclude icons and adjacent values). Choose a field, then repeat to add more.</div><div id="dvr-regions" style="margin-top:8px"></div><div class="two"><div><label for="dvr-rate">Scan rate</label><select id="dvr-rate"><option value="1">1 sample/s</option><option value="2" selected>2 samples/s</option><option value="4">4 samples/s</option></select></div><div><label for="dvr-preprocess">OSD contrast</label><select id="dvr-preprocess"><option value="light">White OSD (threshold)</option><option value="dark">Dark OSD (threshold)</option><option value="grey">Grayscale</option></select></div></div><div class="two" style="margin-top:10px"><button id="dvr-test" type="button" disabled>Preview this frame</button><button id="dvr-scan" type="button" disabled>Create animated overlay</button><button id="dvr-cancel" type="button" disabled>Cancel scan</button><button id="dvr-clear" type="button">Clear boxes</button></div><details style="margin-top:10px"><summary>OSD box profiles</summary><label for="dvr-profile">Profile name</label><input id="dvr-profile" placeholder="e.g. BoxPro 16:9"><div class="two" style="margin-top:8px"><button id="dvr-save" type="button">Save boxes</button><button id="dvr-restore" type="button">Load boxes</button></div></details><progress id="dvr-progress" max="1" value="0" style="width:100%;margin-top:12px"></progress><div id="dvr-message" class="small" role="status" aria-live="polite" style="white-space:pre-wrap">Choose a DVR to begin.</div>';
  const v=$('dvr-video'),still=$('dvr-still'),canvas=$('dvr-frame'),ctx=canvas.getContext('2d'),select=$('dvr-field'),status=$('dvr-message');
  for(const [key,[label,unit]] of Object.entries(fields))select.add(new Option(label+(unit?' ('+unit+')':''),key));
- let boxes=[],suggestions=[],drag=null,url=null,busy=false,cancelled=false,worker=null,serial=0,isStill=false,analogFonts=null,analogGrid=null,hasFullScan=false;
+ let boxes=[],suggestions=[],drag=null,url=null,busy=false,cancelled=false,worker=null,serial=0,isStill=false,analogFonts=null,analogGrid=null,hasFullScan=false,liveTask=null;
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const validVideo=()=>!isStill&&v.readyState>=2&&Number.isFinite(v.duration)&&v.duration>0;
  const validFrame=()=>isStill?still.complete&&still.naturalWidth>0:validVideo();
  const source=()=>isStill?still:v;
  const videoWidth=()=>isStill?still.naturalWidth:v.videoWidth;
  const videoHeight=()=>isStill?still.naturalHeight:v.videoHeight;
- function controls(){const ready=validFrame();$('dvr-auto').disabled=busy||!ready;$('dvr-test').disabled=busy||!ready||!boxes.length;$('dvr-scan').disabled=busy||!validVideo()||!boxes.length;$('dvr-scan').style.display=isStill?'none':'';$('dvr-test').textContent=isStill?'Create static overlay':'Create 5-second playback preview';$('dvr-cancel').disabled=!busy;$('dvr-seek').disabled=busy||!validVideo();for(const id of ['dvr-file','dvr-field','dvr-rate','dvr-preprocess','dvr-engine','dvr-clear','dvr-save','dvr-restore'])$(id).disabled=busy;for(const b of root.querySelectorAll('[data-remove], [data-auto-control]'))b.disabled=busy;}
+ function controls(){const ready=validFrame();$('dvr-auto').disabled=busy||!ready;$('dvr-test').disabled=busy||!ready||!boxes.length;$('dvr-scan').disabled=busy||!validVideo()||!boxes.length;$('dvr-scan').style.display=isStill?'none':'';$('dvr-test').textContent=isStill?'Create static overlay':'Live preview entire DVR';$('dvr-cancel').disabled=!busy;$('dvr-seek').disabled=busy||!validVideo();for(const id of ['dvr-file','dvr-field','dvr-rate','dvr-preprocess','dvr-engine','dvr-clear','dvr-save','dvr-restore'])$(id).disabled=busy;for(const b of root.querySelectorAll('[data-remove], [data-auto-control]'))b.disabled=busy;}
  function render(){
   if(!validFrame())return;
   const w=Math.min(900,videoWidth()),h=Math.round(w*videoHeight()/videoWidth());
@@ -162,7 +162,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
  $('dvr-file').onchange=()=>{if(isExporting())return;onInvalidate();serial++;suggestions=[];analogGrid=null;boxes=[];hasFullScan=false;showSuggestions();list();const file=$('dvr-file').files[0];if(url)URL.revokeObjectURL(url);url=null;v.removeAttribute('src');v.load();still.removeAttribute('src');isStill=!!file&&(/^image\//i.test(file.type)||/\.(png|jpe?g|webp|bmp)$/i.test(file.name));if(file){url=URL.createObjectURL(file);if(isStill){still.src=url;status.textContent='Opening screenshot…'}else{v.src=url;status.textContent='Opening video…'}}controls()};
  still.onload=()=>{if(isStill){status.textContent='Screenshot loaded. Auto Detect OSD, then add fields to create a static PNG overlay.';render();controls()}};
  still.onerror=()=>{if(isStill){status.textContent='Unable to open screenshot.';controls()}};
- v.addEventListener('loadeddata',()=>{if(!validVideo()||v.duration>3600){status.textContent='Use a browser-playable video under one hour.';return}const s=$('dvr-seek');s.max=Math.max(0,v.duration-.02);s.value=0;status.textContent='Auto Detect OSD, then preview 5 seconds or scan the full DVR for export.';render();controls()});
+ v.addEventListener('loadeddata',()=>{if(!validVideo()||v.duration>3600){status.textContent='Use a browser-playable video under one hour.';return}const s=$('dvr-seek');s.max=Math.max(0,v.duration-.02);s.value=0;status.textContent='Auto Detect OSD, then start live preview or scan the full DVR for export.';render();controls()});
  v.addEventListener('error',()=>{status.textContent='This video cannot be decoded by your browser. Try converting to H.264 MP4.';controls()});
  v.addEventListener('seeked',render);$('dvr-seek').oninput=()=>{if(validVideo()&&!busy)v.currentTime=Number($('dvr-seek').value)};
  $('dvr-clear').onclick=()=>{boxes=[];suggestions=[];hasFullScan=false;onInvalidate();showSuggestions();list();render()};
@@ -171,9 +171,9 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
  if(!analogGrid)boxes.forEach(b=>delete b.analog);
  if(['light','dark','grey'].includes(p.contrast))$('dvr-preprocess').value=p.contrast;hasFullScan=false;onInvalidate();list();render();status.textContent='Profile loaded. Preview the overlay or create the animated DVR overlay.'}catch(e){status.textContent=e.message}};
  function seek(t){if(isStill)return Promise.resolve();return new Promise((resolve,reject)=>{t=Math.min(Math.max(0,t),Math.max(0,v.duration-.015));if(Math.abs(v.currentTime-t)<.005&&v.readyState>=2){resolve();return}let timer;const done=()=>{clearTimeout(timer);v.removeEventListener('seeked',done);resolve()};v.addEventListener('seeked',done);timer=setTimeout(()=>{v.removeEventListener('seeked',done);reject(Error('Video seek timed out.'))},10000);v.currentTime=t})}
- function crop(b){
+ function crop(b,frame=source()){
   const c=document.createElement('canvas'),sx=Math.floor(b.x*videoWidth()),sy=Math.floor(b.y*videoHeight()),sw=Math.max(1,Math.round(b.w*videoWidth())),sh=Math.max(1,Math.round(b.h*videoHeight())),scale=clamp(55/sh,2,6),pad=12;
-  c.width=Math.ceil(sw*scale)+pad*2;c.height=Math.ceil(sh*scale)+pad*2;const cx=c.getContext('2d',{willReadFrequently:true});cx.fillStyle='white';cx.fillRect(0,0,c.width,c.height);cx.imageSmoothingEnabled=false;cx.drawImage(source(),sx,sy,sw,sh,pad,pad,c.width-pad*2,c.height-pad*2);
+  c.width=Math.ceil(sw*scale)+pad*2;c.height=Math.ceil(sh*scale)+pad*2;const cx=c.getContext('2d',{willReadFrequently:true});cx.fillStyle='white';cx.fillRect(0,0,c.width,c.height);cx.imageSmoothingEnabled=false;cx.drawImage(frame,sx,sy,sw,sh,pad,pad,c.width-pad*2,c.height-pad*2);
   const pixels=cx.getImageData(pad,pad,c.width-pad*2,c.height-pad*2),data=pixels.data,mode=$('dvr-preprocess').value;
   for(let i=0;i<data.length;i+=4){const lum=.299*data[i]+.587*data[i+1]+.114*data[i+2];const val=mode==='grey'?255-lum:mode==='dark'?(lum<70?0:255):(lum>180?0:255);data[i]=data[i+1]=data[i+2]=val}
   cx.putImageData(pixels,pad,pad);return c;
@@ -201,7 +201,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
    const choice=document.createElement('select');choice.dataset.autoControl='1';choice.style.gridColumn='1/-1';choice.setAttribute('aria-label','Field for detection '+(i+1));choice.add(new Option('Ignore / choose field',''));for(const [key,[label,unit]] of Object.entries(fields))choice.add(new Option(label+(unit?' ('+unit+')':''),key));choice.value=b.key;choice.onchange=()=>{b.key=choice.value;render()};
    row.append(name,remove,choice);host.append(row);
   }
-  const apply=document.createElement('button');apply.type='button';apply.textContent=isStill?'Add fields & preview overlay':'Preview overlay (5 seconds)';apply.dataset.autoControl='1';apply.style.marginTop='10px';const commit=(full)=>{
+  const apply=document.createElement('button');apply.type='button';apply.textContent=isStill?'Add fields & preview overlay':'Live preview entire DVR';apply.dataset.autoControl='1';apply.style.marginTop='10px';const commit=(full)=>{
    const occupied=new Set(boxes.map(b=>canonicalKey(b.key)));let n=0;const remaining=[];
    for(const b of suggestions){
     if(!b.key){remaining.push(b);continue}
@@ -228,6 +228,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
   busy=true;cancelled=false;controls();$('dvr-progress').value=0;
   const start=isStill?0:v.currentTime,session=serial;
   try{
+   if(liveTask)await liveTask.catch(()=>{});
    if($('dvr-engine').value!=='ocr'){
     try{
      status.textContent='Matching Betaflight analogue OSD grid…';
@@ -271,55 +272,71 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
  $('dvr-auto').onclick=autoDetect;
 
  function previewImage(){const c=document.createElement('canvas'),scale=Math.min(1,960/videoWidth());c.width=Math.round(videoWidth()*scale);c.height=Math.round(videoHeight()*scale);c.getContext('2d').drawImage(source(),0,0,c.width,c.height);return c.toDataURL('image/jpeg',.86)}
- function analogImage(){const c=document.createElement('canvas');c.width=videoWidth();c.height=videoHeight();const cx=c.getContext('2d',{willReadFrequently:true});cx.drawImage(source(),0,0,c.width,c.height);return grayImage(cx.getImageData(0,0,c.width,c.height).data,c.width,c.height)}
+ function analogImage(frame=source()){const c=document.createElement('canvas');c.width=videoWidth();c.height=videoHeight();const cx=c.getContext('2d',{willReadFrequently:true});cx.drawImage(frame,0,0,c.width,c.height);return grayImage(cx.getImageData(0,0,c.width,c.height).data,c.width,c.height)}
  function scaledGrid(im){return {...analogGrid,x:analogGrid.x*im.width/analogGrid.refWidth,dx:analogGrid.dx*im.width/analogGrid.refWidth,y:analogGrid.y*im.height/analogGrid.refHeight,dy:analogGrid.dy*im.height/analogGrid.refHeight};}
- async function read(w,b,im){
+ async function read(w,b,im,frame){
   if(b.analog&&analogGrid&&analogFonts&&im){const result=readAnalogNumber(im,scaledGrid(im),analogFonts[analogGrid.fontName],b);return {...result,value:parseReading(b.key,result.text,result.confidence)};}
   const whitelist=b.key==='dvrFlightMode'?'ABCDEFGHIJKLMNOPQRSTUVWXYZ':b.key==='dvrTimer'?'0123456789:':'0123456789.-+:';
   await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:whitelist});
-  const {data}=await w.recognize(crop(b));const value=parseReading(b.key,data.text,data.confidence);
+  const {data}=await w.recognize(crop(b,frame));const value=parseReading(b.key,data.text,data.confidence);
   return {value,text:String(data.text).trim(),confidence:Math.round(data.confidence||0)};
  }
  async function run(test){
   if(busy||isExporting()||!validFrame()||(!test&&!validVideo())||!boxes.length)return;
   if(v.duration>3600){status.textContent='Limit: one hour per scan.';return}
-  const rate=Number($('dvr-rate').value),shortPreview=test&&!isStill,previewLength=shortPreview?Math.min(5,v.duration):0,start=isStill?0:shortPreview?Math.min(v.currentTime,Math.max(0,v.duration-previewLength)):0,count=isStill?1:Math.ceil((shortPreview?previewLength:v.duration)*rate),session=serial;
+  const rate=Number($('dvr-rate').value),livePreview=test&&!isStill,start=test&&!isStill?v.currentTime:0,count=test?1:Math.ceil(v.duration*rate),session=serial;
   if(!test&&count*boxes.filter(b=>!b.analog||!analogGrid).length>30000){status.textContent='Too many OCR operations. Select fewer fields or a lower scan rate.';return}
   if(!test&&count*boxes.filter(b=>!b.analog||!analogGrid).length>1500&&!confirm('This scan needs '+(count*boxes.filter(b=>!b.analog||!analogGrid).length).toLocaleString()+' OCR reads and may take a while. Continue?'))return;
   busy=true;cancelled=false;controls();$('dvr-progress').value=0;
   try{
-   const useGrid=boxes.some(b=>b.analog)&&analogGrid;
+   if(liveTask)await liveTask.catch(()=>{});const useGrid=boxes.some(b=>b.analog)&&analogGrid;
    if(useGrid&&!analogFonts)analogFonts=(await import('./analog-fonts.js?v=grid1')).fonts;
    const w=boxes.some(b=>!b.analog||!useGrid)?await getWorker():null,rows=[],hits=boxes.map(()=>0),iterations=count;
    const picture=previewImage(),aspect=videoWidth()/videoHeight();
    for(let i=0;i<iterations;i++){
     if(cancelled||serial!==session)throw Error('Cancelled. No partial scan was loaded.');
-    const t=isStill?0:start+i/rate;await seek(t);const row=[isStill?0:i/rate],im=useGrid?analogImage():null;
+    const t=isStill?0:start+i/rate;await seek(t);const row=[test?start:i/rate],im=useGrid?analogImage():null;
     for(const [j,b] of boxes.entries()){
      if(cancelled)throw Error('Cancelled. No partial scan was loaded.');
      const r=await read(w,b,im);row.push(r.value);if(Number.isFinite(r.value))hits[j]++;
      if(test&&i===0)b.result=(Number.isFinite(r.value)?String(r.value):'unreadable')+' · '+r.confidence+'% (OCR: '+(r.text||'blank')+')';
     }
     rows.push(row);$('dvr-progress').value=(i+1)/iterations;
-    status.textContent=(isStill?'Reading screenshot':shortPreview?'Building playback preview':'Reading full DVR')+' '+(i+1)+' / '+iterations+' · '+Math.round((i+1)/iterations*100)+'%';
+    status.textContent=(isStill?'Reading screenshot':livePreview?'Preparing live preview':'Reading full DVR')+' '+(i+1)+' / '+iterations+' · '+Math.round((i+1)/iterations*100)+'%';
    }
    if(cancelled)throw Error('Cancelled. No partial scan was loaded.');
-   const kept=boxes.map((b,i)=>({b,i})).filter(({i})=>hits[i]>0);
+   const kept=boxes.map((b,i)=>({b,i})).filter(({i})=>livePreview||hits[i]>0);
    if(!kept.length)throw Error('No recognised values. Test a clear frame first.');
    const cols=kept.map(({b})=>canonicalKey(b.key)),selected=rows.map(row=>[row[0],...kept.map(({i})=>row[i+1])]);
    // Keep missing values as NaN (not zero). The renderer hides them at those timestamps.
    if(test){
     list();
-    if(isStill||!hasFullScan){onLoad({duration:isStill?0:previewLength,staticFrame:isStill,previewClip:shortPreview,fromScreenshot:isStill,cols,rows:selected,source:kept.map(({b})=>b.key),rate,aspect,previewImage:picture,videoUrl:isStill?null:url,sourceTime:start});status.textContent=isStill?'Static overlay ready. Choose your theme, then Export transparent PNG.':'Playable '+previewLength.toFixed(1)+'s overlay preview ready. Press Play. Scan full DVR for video export.';}
+    if(isStill||!hasFullScan){onLoad({duration:isStill?0:v.duration,staticFrame:isStill,previewClip:livePreview,livePreview,fromScreenshot:isStill,cols,rows:selected,source:kept.map(({b})=>b.key),rate,aspect,previewImage:picture,videoUrl:isStill?null:url,sourceTime:start});status.textContent=isStill?'Static overlay ready. Choose your theme, then Export transparent PNG.':'Live preview ready for the entire DVR. Press Play or scrub anywhere. Scan full DVR to export.';}
     else status.textContent='Your full DVR overlay is still loaded. Use its Play and timeline controls.';
     return;
    }
    onLoad({duration:v.duration,staticFrame:false,cols,rows:selected,source:kept.map(({b})=>b.key),rate,aspect,previewImage:picture,videoUrl:isStill?null:url,sourceTime:start});hasFullScan=true;
    status.textContent='Animated overlay ready! '+rows.length+' timestamped samples.\n'+boxes.map((b,i)=>fields[b.key][0]+': '+Math.round(hits[i]/rows.length*100)+'% readable').join('\n')+'\nChoose Export animated overlay here or in the preview panel.';
   }catch(e){status.textContent=e.message||String(e)}
-  finally{busy=false;controls();if(validFrame()){if(shortPreview)try{await seek(start)}catch(_){}if(!isStill)$('dvr-seek').value=Math.min(v.currentTime,Number($('dvr-seek').max));render()}}
+  finally{busy=false;controls();if(validFrame()){if(livePreview)try{await seek(start)}catch(_){}if(!isStill)$('dvr-seek').value=Math.min(v.currentTime,Number($('dvr-seek').max));render()}}
  }
  $('dvr-test').onclick=()=>run(true);$('dvr-scan').onclick=()=>run(false);$('dvr-cancel').onclick=()=>{cancelled=true;status.textContent='Cancelling after the current read…'};
  controls();
- return {isBusy:()=>busy};
+ // Snapshot the real decoded frame once. All fields in this sample come from
+ // that frame, even when generic OCR takes longer than a video frame.
+ function sampleLive(video,keys){
+  if(busy||liveTask||isExporting()||!video||video.seeking||video.readyState<2)return null;
+  const t=video.currentTime,session=serial,regions=boxes.slice(),grid=analogGrid;
+  const frame=document.createElement('canvas');frame.width=video.videoWidth;frame.height=video.videoHeight;
+  frame.getContext('2d',{willReadFrequently:true}).drawImage(video,0,0);
+  liveTask=(async()=>{
+   const useGrid=regions.some(b=>b.analog)&&grid;
+   if(useGrid&&!analogFonts)analogFonts=(await import('./analog-fonts.js?v=grid1')).fonts;
+   const w=regions.some(b=>!b.analog||!useGrid)?await getWorker():null,im=useGrid?analogImage(frame):null,values=new Map();
+   for(const b of regions){if(session!==serial)return null;const r=await read(w,b,im,frame);values.set(canonicalKey(b.key),r.value)}
+   return [t,...keys.map(key=>values.get(key)??NaN)];
+  })().finally(()=>{liveTask=null});
+  return liveTask;
+ }
+ return {isBusy:()=>busy,sampleLive,liveRate:()=>Number($('dvr-rate').value)||2};
 }
