@@ -1,4 +1,4 @@
-import {grayImage,fitAnalogGrid,readAnalogGrid,analogCandidates,readAnalogNumber,discoverDigitalGrid} from './analog-osd.js?v=hd11';
+import {grayImage,fitAnalogGrid,readAnalogGrid,analogCandidates,readAnalogNumber,discoverDigitalGrid} from './analog-osd.js?v=hd12';
 // DVR-only experimental numeric OSD reader. All video decoding/OCR happens in the browser.
 export const fields={
  vbat:['Pack voltage','V',0,60,1,'v'],vbatCellVoltage:['Cell voltage','V',2,4.5,2,'v'],
@@ -320,7 +320,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
      const im=analogImage();let grid=fitAnalogGrid(im,analogFonts);
      if($('dvr-engine').value!=='analog'&&(!grid||grid.quality<=.17||analogCandidates(readAnalogGrid(im,grid,analogFonts[grid.fontName]),grid,im).filter(b=>b.key).length<2)){status.textContent='Matching digital Betaflight OSD grid…';await new Promise(resolve=>setTimeout(resolve,0));grid=discoverDigitalGrid(im,analogFonts); }
      if(grid){let found=analogCandidates(readAnalogGrid(im,grid,analogFonts[grid.fontName]),grid,im);
-      if(found.filter(b=>b.key).length>=2&&grid.quality>.17){
+      if(found.filter(b=>b.key).length>=2&&(grid.digital||grid.quality>.17)){
        analogGrid={...grid,refWidth:im.width,refHeight:im.height};
        if(whole&&!isStill){
         const groups=new Map();
