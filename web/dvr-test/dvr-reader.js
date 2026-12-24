@@ -86,7 +86,7 @@ export function frameCandidates(data,width,height,digital=false){
   let text=w.text.replace(/\s/g,'');
   // Custom battery icons may be recognised as arbitrary leading letters.
   // Strip them only for an explicitly suffixed, plausible cell voltage.
-  if(digital&&w.b.x0/width<.25&&w.b.y0/height<.30){
+  if(digital){
    const m=text.match(/^[^0-9]*([234]\.\d{2}V)$/);
    if(m&&parseFloat(m[1])>=2.5&&parseFloat(m[1])<=4.5)text=m[1];
   }
@@ -102,8 +102,8 @@ export function frameCandidates(data,width,height,digital=false){
   const unit=next&&/^(V|A|MAH|KPH|MPH|KM\/H|DBM|M|FT|%|°)$/.test(next.text)?next.text:'';
   let key=guessOsdField(text,[label,unit].join(' '));
   // Digital Betaflight cell voltage: require explicit voltage units and plausible cell range.
-  // Top-left is a fallback layout hint, not a universal DJI field assignment.
-  if(digital&&!key&&b.x0/width<.25&&b.y0/height<.30&&( /V$/.test(text)||next?.text==='V')){
+  // Position-independent voltage candidate; confirm using recurring readings.
+  if(digital&&!key&&( /V$/.test(text)||next?.text==='V')){
    const n=parseFloat(text);if(n>=2.5&&n<=4.5)key='vbatCellVoltage';
   }
   if(/^[\d.]+MBPS$/.test(text)||next?.text==='MBPS')key='djiBitrate';
@@ -282,7 +282,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
    if(!b.key||seen.has(canonicalKey(b.key)))continue;
    seen.add(canonicalKey(b.key));boxes.push({...b});
   }
-  suggestions=[];showSuggestions();list();render();
+  suggestions=suggestions.filter(b=>!b.key);showSuggestions();list();render();
   if(boxes.length)await run(false);
  }
  async function autoDetect(whole=false){
@@ -331,7 +331,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
    // Seek away from the chosen frame to distinguish motion in the scenery
    // from an OSD that remains in a fixed position.
    const times=(isStill?[0]:digital?[.08,.22,.38,.54,.70,.86].map(p=>end*p):[start,Math.min(end,start+Math.min(3,end*.3)),Math.max(0,start-Math.min(3,end*.3)),end*.6]).filter((t,i,a)=>a.slice(0,i).every(q=>Math.abs(t-q)>.12));
-   const frames=[],cellHits=[];
+   const frames=[];
    await w.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:''});
    for(const [i,t] of times.entries()){
     if(cancelled||serial!==session)throw Error('Auto detection cancelled. Existing boxes were preserved.');
@@ -340,28 +340,25 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
     const {data}=await w.recognize(image,{}, {blocks:true,text:true});
     frames.push(frameCandidates(data,image.width,image.height,digital));
     if(digital){
-     // Search the upper left of the active picture, including pillarboxed 4:3.
-     const c=document.createElement('canvas'),cx=c.getContext('2d',{willReadFrequently:true});
-     const x=.10,y=.02,ww=.30,hh=.24;
-     c.width=Math.round(image.width*ww*2);c.height=Math.round(image.height*hh*2);
-     cx.imageSmoothingEnabled=false;cx.drawImage(image,image.width*x,image.height*y,image.width*ww,image.height*hh,0,0,c.width,c.height);
-     const out=await w.recognize(c,{}, {blocks:true,text:true});
-     for(const word of wordsFromOcr(out.data)){
-      const m=String(word.text).replace(/,/g,'.').match(/(?:^|[^0-9])([234]\.\d{2})(?:[^0-9]|$)/);
-      if(!m||!bboxOK(word.bbox)||word.confidence<40||+m[1]<2.5||+m[1]>4.5)continue;
-      const b=word.bbox;cellHits.push({frame:i,x:x+b.x0/c.width*ww,y:y+b.y0/c.height*hh,w:(b.x1-b.x0)/c.width*ww,h:(b.y1-b.y0)/c.height*hh,text:m[1],key:'vbatCellVoltage',conf:word.confidence,digital:true});
+     // Overlapping tiles cover the entire frame, not a predefined OSD layout.
+     for(let row=0;row<3;row++)for(let col=0;col<3;col++){
+      if(cancelled||serial!==session)throw Error('Auto detection cancelled.');
+      const x=col*.30,y=row*.30,ww=.40,hh=.40;
+      const c=document.createElement('canvas');c.width=Math.round(image.width*ww*1.5);c.height=Math.round(image.height*hh*1.5);
+      const cx=c.getContext('2d');cx.imageSmoothingEnabled=false;cx.drawImage(image,image.width*x,image.height*y,image.width*ww,image.height*hh,0,0,c.width,c.height);
+      const out=await w.recognize(c,{}, {blocks:true,text:true});
+      for(const item of frameCandidates(out.data,c.width,c.height,true)){
+       const q={...item,x:x+item.x*ww,y:y+item.y*hh,w:item.w*ww,h:item.h*hh,digital:true};
+       const list=frames[frames.length-1];
+       if(!list.some(z=>Math.abs(z.x-q.x)<.012&&Math.abs(z.y-q.y)<.012))list.push(q);
+      }
      }
     }
     $('dvr-progress').value=(i+1)/times.length;
    }
    if(cancelled)throw Error('Auto detection cancelled. Existing boxes were preserved.');
    suggestions=mergeCandidates(frames);
-   if(digital&&!suggestions.some(b=>b.key==='vbatCellVoltage')&&!gridSuggestions.some(b=>b.key==='vbatCellVoltage')){
-    const grouped=times.map((_,i)=>cellHits.filter(b=>b.frame===i));
-    const cell=mergeCandidates(grouped).filter(b=>b.hits>=2).sort((a,b)=>b.hits-a.hits||b.conf-a.conf)[0];
-    if(cell)suggestions.push({...cell,digital:true});
-   }
-   if(gridSuggestions.length){const known=new Set(gridSuggestions.map(b=>canonicalKey(b.key)));suggestions=[...gridSuggestions,...suggestions.filter(b=>b.key&&!known.has(canonicalKey(b.key)))];}
+   if(gridSuggestions.length){const known=new Set(gridSuggestions.map(b=>canonicalKey(b.key)));suggestions=[...gridSuggestions,...suggestions.filter(b=>!b.key||!known.has(canonicalKey(b.key)))];}
    showSuggestions();
    status.textContent=suggestions.length?'Detected '+suggestions.length+' possible OSD regions. Review the yellow boxes and choose their fields.':'No consistent OSD text found. Try a clearer flying frame, another contrast mode, or draw boxes manually.';
   }catch(e){status.textContent=e.message||String(e)}
