@@ -254,18 +254,26 @@ export function fitAnalogGrid(image,fonts){
 
 export function discoverDigitalGrid(image,fonts){
  const W=image.width,H=image.height,quick=compile(fonts.default,true),cell=new Float32Array(N),ranked=[];
- for(const cols of [40,50,53,60])for(const rows of [18,20,22])for(const inset of [0,.125])for(const shift of [0,.5]){
-  const dx=W*(1-2*inset)/cols,dy=H/rows;
-  const grid={x:W*inset+shift*dx,y:0,dx,dy,cols,rows,fontName:'default',digital:true};
+ const dark=x=>{let n=0,k=0;for(let y=H*.08;y<H*.92;y+=Math.max(1,H/80)){n++;if(image.gray[Math.floor(y)*W+Math.floor(x)]<.075)k++;}return k/n>.94;};
+ let left=0,right=W;const step=Math.max(1,Math.floor(W/240));
+ while(left<W*.24&&dark(left))left+=step;
+ while(right>W*.76&&dark(right-1))right-=step;
+ const areas=[[0,W],[W*.125,W*.75]];
+ if(left>W*.025&&W-right>W*.025)areas.push([left,right-left]);
+ for(const [origin,width] of areas)for(const cols of [30,40,50,53,60])for(const rows of [16,18,20,22])for(const scale of [.72,1]){
+  const dx=width/cols,dy=H/rows;
+  const grid={x:origin+(1-scale)*dx/2,y:(1-scale)*dy/2,dx,dy,glyphWidth:dx*scale,glyphHeight:dy*scale,cols,rows,fontName:'default',digital:true};
   const hits=[];
-  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){sampleCell(image,grid,c,r,cell);const g=bestGlyph(cell,quick);if(g.score>.22)hits.push(g.score);}
+  for(let r=0;r<rows;r++){if(r>5&&r<rows-6)continue;for(let c=0;c<cols;c++){sampleCell(image,grid,c,r,cell);const g=bestGlyph(cell,quick);if(g.score>.22)hits.push(g.score);}}
   hits.sort((a,b)=>b-a);ranked.push({...grid,quality:hits.slice(0,45).reduce((a,b)=>a+b,0)/45});
  }
  let best=null;
- for(const grid of ranked.sort((a,b)=>b.quality-a.quality).slice(0,8)){
+ for(const base of ranked.sort((a,b)=>b.quality-a.quality).slice(0,10))for(const ox of [-.2,0,.2])for(const oy of [-.2,0,.2]){
+  const grid={...base,x:base.x+ox*base.dx,y:base.y+oy*base.dy};
   const found=analogCandidates(readAnalogGrid(image,grid,fonts.default),grid,image).filter(b=>b.key);
   const distinct=new Set(found.map(b=>b.key)).size;
-  if(distinct>=3&&(!best||distinct>best.distinct))best={...grid,distinct};
+  const merit=distinct+found.reduce((n,b)=>n+b.conf,0)/1000;
+  if(distinct>=3&&(!best||merit>best.merit))best={...grid,distinct,merit};
  }
  return best;
 }
