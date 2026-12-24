@@ -69,7 +69,7 @@ function fitScore(image,grid,masks){
  // Divide by a fixed count: a few bright scene details cannot win the fit.
  return scores.slice(0,65).reduce((a,b)=>a+b,0)/65;
 }
-export function fitAnalogGrid(image,fonts){
+function fitAnalogGridCore(image,fonts){
  const {width:W,height:H}=image,defaultMasks=compile(fonts.default,true);
  let best=null;
  const consider=(grid,masks=defaultMasks)=>{
@@ -209,3 +209,18 @@ export function readAnalogNumber(image,grid,font,region){
   }
   return rows;
  }
+
+export function fitAnalogGrid(image,fonts){
+ const {width:W,height:H,gray}=image;
+ let left=0,right=W;
+ const dark=x=>{let n=0;for(let y=Math.floor(H*.08);y<H*.92;y+=Math.max(1,Math.floor(H/100)))if(gray[y*W+x]>.055)n++;return n<=2;};
+ while(left<W*.25&&dark(left))left++;
+ while(right>W*.75&&dark(right-1))right--;
+ if(left>W*.04&&W-right>W*.04&&Math.abs(left-(W-right))<W*.04){
+  const width=right-left, cropped=new Float32Array(width*H);
+  for(let y=0;y<H;y++)cropped.set(gray.subarray(y*W+left,y*W+right),y*width);
+  const grid=fitAnalogGridCore({gray:cropped,width,height:H},fonts);
+  if(grid)return {...grid,x:grid.x+left};
+ }
+ return fitAnalogGridCore(image,fonts);
+}
