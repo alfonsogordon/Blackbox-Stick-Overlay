@@ -339,6 +339,18 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
      const r=await read(w,b,im);row.push(r.value);if(Number.isFinite(r.value))hits[j]++;
      if(test&&i===0)b.result=(Number.isFinite(r.value)?String(r.value):'unreadable')+' · '+r.confidence+'% (OCR: '+(r.text||'blank')+')';
     }
+    // Retry missing analogue values at different blink phases.
+    if(!isStill&&useGrid){
+     for(const offset of [.13,.29,.43]){
+      const missing=boxes.map((b,j)=>({b,j})).filter(({b,j})=>b.analog&&!Number.isFinite(row[j+1]));
+      if(!missing.length||cancelled)break;
+      const retry=t+offset<v.duration-.015?t+offset:Math.max(0,t-offset);
+      await seek(retry);const alternate=analogImage();
+      for(const {b,j} of missing){const q=await read(w,b,alternate);if(Number.isFinite(q.value)){row[j+1]=q.value;hits[j]++;}}
+     }
+    }
+    if(livePreview)for(const [j,b] of boxes.entries())if(Number.isFinite(row[j+1]))liveHold.set(canonicalKey(b.key),{value:row[j+1],t});
+    if(livePreview)lastLiveTime=t;
     rows.push(row);$('dvr-progress').value=(i+1)/iterations;
     status.textContent=(isStill?'Reading screenshot':livePreview?'Preparing live preview':'Reading full DVR')+' '+(i+1)+' / '+iterations+' · '+Math.round((i+1)/iterations*100)+'%';
    }
@@ -374,7 +386,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
    const w=regions.some(b=>!b.analog||!useGrid)?await getWorker():null,im=useGrid?analogImage(frame):null,values=new Map();
    for(const b of regions){if(session!==serial)return null;const r=await read(w,b,im,frame);values.set(canonicalKey(b.key),r.value)}
    if(session!==serial)return null;
-   if(!Number.isFinite(lastLiveTime)||t<lastLiveTime||t-lastLiveTime>3)liveHold.clear();
+   if(!Number.isFinite(lastLiveTime)||t<lastLiveTime-.05||t-lastLiveTime>3)liveHold.clear();
    lastLiveTime=t;
    return [t,...keys.map(key=>{
     const value=values.get(key);
@@ -385,5 +397,5 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
   })().finally(()=>{liveTask=null});
   return liveTask;
  }
- return {isBusy:()=>busy,sampleLive,liveRate:()=>Number($('dvr-rate').value)||2};
+ return {isBusy:()=>busy,sampleLive,liveRate:()=>boxes.some(b=>b.analog)?Math.max(7,Number($('dvr-rate').value)||2):Number($('dvr-rate').value)||2};
 }
