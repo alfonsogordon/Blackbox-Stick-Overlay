@@ -1,7 +1,7 @@
 import {grayImage,fitAnalogGrid,readAnalogGrid,analogCandidates,readAnalogNumber} from './analog-osd.js?v=variablewidth2';
 // DVR-only experimental numeric OSD reader. All video decoding/OCR happens in the browser.
 export const fields={
- vbat:['Pack voltage','V',0,60,1,'v'],vbatCellVoltage:['Cell voltage','V',0,5.5,2,'v'],
+ vbat:['Pack voltage','V',0,60,1,'v'],vbatCellVoltage:['Cell voltage','V',2,4.5,2,'v'],
  amperage:['Current','A',-30,350,2,'a'],mahDrawn:['Consumed capacity','mAh',0,50000,0,'mah'],
  gpsSpeed:['GPS speed','km/h',0,600,0,'kph'],gpsSpeedMph:['GPS speed (mph)','mph',0,400,0,'mph'],
  gpsAltitude:['Altitude','m',-500,10000,1,'m'],gpsAltitudeFt:['Altitude (feet)','ft',-2000,40000,0,'ft'],
@@ -152,6 +152,7 @@ export function repairTelemetry(rows,keys,maxGap=3){
 // Learn cell count only from repeated agreement, never from an isolated reading.
 function validateBattery(values, state){
  const pack=values.get('vbat'),cell=values.get('vbatCellVoltage');
+ if(Number.isFinite(cell)&&(cell<2||cell>4.5))values.set('vbatCellVoltage',NaN);
  if(!Number.isFinite(pack)||!Number.isFinite(cell)||cell<2.5||cell>4.5)return;
  const n=Math.round(pack/cell),consistent=n>=1&&n<=12&&Math.abs(pack-n*cell)<=Math.max(.35,n*.08);
  if(consistent){state.votes[n]=(state.votes[n]||0)+1;if(!state.cells&&state.votes[n]>=3)state.cells=n;}
