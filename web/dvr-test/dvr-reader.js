@@ -195,7 +195,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
  $('dvr-file').onchange=()=>{if(isExporting())return;onInvalidate();serial++;suggestions=[];analogGrid=null;boxes=[];hasFullScan=false;showSuggestions();list();const file=$('dvr-file').files[0];if(url)URL.revokeObjectURL(url);url=null;v.removeAttribute('src');v.load();still.removeAttribute('src');isStill=!!file&&(/^image\//i.test(file.type)||/\.(png|jpe?g|webp|bmp)$/i.test(file.name));if(file){url=URL.createObjectURL(file);if(isStill){still.src=url;status.textContent='Opening screenshot…'}else{v.src=url;status.textContent='Opening video…'}}controls()};
  still.onload=()=>{if(isStill){status.textContent='Screenshot loaded. Auto Detect OSD, then add fields to create a static PNG overlay.';render();controls()}};
  still.onerror=()=>{if(isStill){status.textContent='Unable to open screenshot.';controls()}};
- v.addEventListener('loadeddata',()=>{if(!validVideo()||v.duration>3600){status.textContent='Use a browser-playable video under one hour.';return}const s=$('dvr-seek');s.max=Math.max(0,v.duration-.02);s.value=0;status.textContent='Auto Detect OSD, then start live preview or scan the full DVR for export.';render();controls()});
+ v.addEventListener('loadeddata',()=>{if(!validVideo()||v.duration>3600){status.textContent='Use a browser-playable video under one hour.';return}const s=$('dvr-seek');s.max=Math.max(0,v.duration-.02);s.value=0;status.textContent='Auto Detect OSD, then start live preview or scan the full DVR for export.';render();controls();void autoProcess()});
  v.addEventListener('error',()=>{status.textContent='This video cannot be decoded by your browser. Try converting to H.264 MP4.';controls()});
  v.addEventListener('seeked',render);$('dvr-seek').oninput=()=>{if(validVideo()&&!busy)v.currentTime=Number($('dvr-seek').value)};
  $('dvr-clear').onclick=()=>{boxes=[];suggestions=[];hasFullScan=false;onInvalidate();showSuggestions();list();render()};
@@ -256,7 +256,19 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
   for(let i=0;i<a.length;i+=4){const lum=.299*a[i]+.587*a[i+1]+.114*a[i+2];const n=mode==='grey'?255-lum:mode==='dark'?(lum<70?0:255):(lum>180?0:255);a[i]=a[i+1]=a[i+2]=n}
   cx.putImageData(pixels,0,0);return c;
  }
- async function autoDetect(){
+ async function autoProcess(){
+  const session=serial;
+  await autoDetect(true);
+  if(session!==serial||cancelled||!suggestions.length)return;
+  const seen=new Set();
+  for(const b of suggestions){
+   if(!b.key||seen.has(canonicalKey(b.key)))continue;
+   seen.add(canonicalKey(b.key));boxes.push({...b});
+  }
+  suggestions=[];showSuggestions();list();render();
+  if(boxes.length)await run(false);
+ }
+ async function autoDetect(whole=false){
   if(busy||isExporting()||!validFrame())return;
   busy=true;cancelled=false;controls();$('dvr-progress').value=0;
   const start=isStill?0:v.currentTime,session=serial;
@@ -268,9 +280,28 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
      await new Promise(resolve=>setTimeout(resolve,0));
      if(!analogFonts)analogFonts=(await import('./analog-fonts.js?v=grid1')).fonts;
      const im=analogImage(),grid=fitAnalogGrid(im,analogFonts);
-     if(grid){const found=analogCandidates(readAnalogGrid(im,grid,analogFonts[grid.fontName]),grid,im);
+     if(grid){let found=analogCandidates(readAnalogGrid(im,grid,analogFonts[grid.fontName]),grid,im);
       if(found.filter(b=>b.key).length>=2&&grid.quality>.17){
-       analogGrid={...grid,refWidth:im.width,refHeight:im.height};suggestions=found;showSuggestions();$('dvr-progress').value=1;
+       analogGrid={...grid,refWidth:im.width,refHeight:im.height};
+       if(whole&&!isStill){
+        const groups=new Map();
+        const n=Math.min(60,Math.max(8,Math.ceil(v.duration)));
+        for(let i=0;i<n;i++){
+         if(cancelled||session!==serial)return;
+         await seek((v.duration-.02)*(i+.37)/n);
+         const frame=analogImage(),g=scaledGrid(frame);
+         for(const b of analogCandidates(readAnalogGrid(frame,g,analogFonts[grid.fontName]),g,frame)){
+          if(!b.key)continue;
+          const id=canonicalKey(b.key)+':'+b.gridRow+':'+(b.anchorAfter!=null?b.gridEnd:b.gridStart);
+          const a=groups.get(id)||[];a.push(b);groups.set(id,a);
+         }
+         status.textContent='Discovering OSD across DVR · '+(i+1)+' / '+n;
+        }
+        const ranked=[...groups.values()].filter(a=>a.length>=2).sort((a,b)=>b.length-a.length);
+        const used=new Set();found=[];
+        for(const a of ranked){const key=canonicalKey(a[0].key);if(used.has(key))continue;used.add(key);a.sort((x,y)=>y.conf-x.conf);found.push({...a[0],hits:a.length});}
+       }
+       suggestions=found;showSuggestions();$('dvr-progress').value=1;
        status.textContent='Analogue grid detected · '+grid.rows+' rows · '+grid.fontName+' font · '+found.filter(b=>b.key).length+' suggested fields. Review their values before adding.';return;
       }
      }
@@ -302,7 +333,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
    if(validFrame()){if(!isStill)$('dvr-seek').value=Math.min(v.currentTime,Number($('dvr-seek').max));render()}
   }
  }
- $('dvr-auto').onclick=autoDetect;
+ $('dvr-auto').onclick=()=>autoDetect(false);
 
  function previewImage(){const c=document.createElement('canvas'),scale=Math.min(1,960/videoWidth());c.width=Math.round(videoWidth()*scale);c.height=Math.round(videoHeight()*scale);c.getContext('2d').drawImage(source(),0,0,c.width,c.height);return c.toDataURL('image/jpeg',.86)}
  function analogImage(frame=source()){const c=document.createElement('canvas');c.width=videoWidth();c.height=videoHeight();const cx=c.getContext('2d',{willReadFrequently:true});cx.drawImage(frame,0,0,c.width,c.height);return grayImage(cx.getImageData(0,0,c.width,c.height).data,c.width,c.height)}
