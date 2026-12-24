@@ -10,7 +10,8 @@ export const fields={
  rssiPercent:['RSSI','%',0,100,0,'raw'],rssiDbm:['RSSI dBm','dBm',-150,0,0,'raw'],
  gpsGroundCourse:['GPS course','°',0,360,0,'degrees'],gpsLat:['Latitude','°',-90,90,6,'degrees'],
  gpsLon:['Longitude','°',-180,180,6,'degrees'],dvrTimer:['OSD timer','mm:ss',0,359999,0,'raw'],
- dvrFlightMode:['Flight mode','',0,5,0,'raw']
+ dvrFlightMode:['Flight mode','',0,5,0,'raw'],
+ djiBitrate:['DJI video bitrate','Mbps',0,200,1,'raw'],djiGogglesBattery:['DJI goggles battery','%',0,100,0,'raw'],djiAircraftVoltage:['DJI aircraft voltage','V',2.5,60,1,'v'],djiTimer:['DJI recording timer','mm:ss',0,359999,0,'raw']
 };
 export const canonicalKey=key=>({gpsSpeedMph:'gpsSpeed',gpsAltitudeFt:'gpsAltitude'}[key]||key);
 export function parseReading(key,text,confidence=100){
@@ -21,12 +22,12 @@ export function parseReading(key,text,confidence=100){
   const n=modes.indexOf(s.replace(/[^A-Z]/g,''));
   return n<0?NaN:n;
  }
- if(key==='dvrTimer'){
+ if(key==='dvrTimer'||key==='djiTimer'){
   const m=s.match(/^(\d{1,3}):([0-5]\d)$/);return m?Number(m[1])*60+Number(m[2]):NaN;
  }
  if(key==='linkQuality'&&/^\d+:\d+$/.test(s))s=s.split(':')[1];
  // Known units may be included; select only the value, not icons or multiple values.
- s=s.replace(/\s*(?:KM\/H|KPH|MPH|MAH|DBM|[VAM%°]|FT)$/,'').trim();
+ s=s.replace(/\s*(?:KM\/H|KPH|MPH|MAH|DBM|MBPS|[VAM%°]|FT)$/,'').trim();
  if(!/^[+-]?\d+(?:\.\d+)?$/.test(s))return NaN;
  const v=Number(s),[, ,min,max,dp]=fields[key];
  if((key==='vbat'&&v<2.5)||v<min||v>max||!Number.isFinite(v)||dp===0&&!Number.isInteger(v))return NaN;
@@ -38,7 +39,7 @@ export function parseReading(key,text,confidence=100){
 // Full-frame detection is deliberately conservative: matching text regions
 // must recur at the same screen position, and ambiguous types are left unassigned.
 const autoNorm=s=>String(s??'').trim().toUpperCase().replace(/−/g,'-').replace(/,/g,'.');
-const autoNumber=/^[+-]?\d+(?:\.\d+)?(?:[:]\d{1,3})?(?:KM\/H|KPH|MPH|MAH|DBM|FT|[VAM%°])?$/;
+const autoNumber=/^[+-]?\d+(?:\.\d+)?(?:[:]\d{1,3})?(?:KM\/H|KPH|MPH|MAH|DBM|MBPS|FT|[VAM%°])?$/;
 export function guessOsdField(text,context=''){
  const s=autoNorm(text).replace(/\s/g,''),ctx=autoNorm(context);
  if(/^(ACRO|ANGLE|HORIZON|AIR|RESCUE|FAILSAFE)$/.test(s))return 'dvrFlightMode';
@@ -93,7 +94,9 @@ export function frameCandidates(data,width,height){
   const next=same.filter(q=>q.b.x0>=b.x1-2&&q.b.x0-b.x1<h*.9).sort((a,b)=>a.b.x0-b.b.x0)[0];
   const label=prev&&/^(ALT|ALTITUDE|HOME|DIST|DISTANCE|VBAT|BAT|PACK|CELL|VOLT|VOLTS|CURRENT|AMP|AMPS|LQ|LINK|RSSI|THR|THROTTLE|SAT|SATS|SATELLITES|HDG|COURSE|HEADING|LAT|LATITUDE|LON|LONG|LONGITUDE)$/.test(prev.text)?prev.text:'';
   const unit=next&&/^(V|A|MAH|KPH|MPH|KM\/H|DBM|M|FT|%|°)$/.test(next.text)?next.text:'';
-  const key=guessOsdField(text,[label,unit].join(' '));
+  let key=guessOsdField(text,[label,unit].join(' '));
+  if(/^[\d.]+MBPS$/.test(text)||next?.text==='MBPS')key='djiBitrate';
+  if(prev&&/^(GOGGLES|GOGGLE)$/.test(prev.text)&&/^[\d.]+%$/.test(text))key='djiGogglesBattery';
   // A fixed-width numeric OSD can grow by a glyph; pad cautiously later.
   result.push({x:b.x0/width,y:b.y0/height,w:(b.x1-b.x0)/width,h:h/height,text,key,conf:w.conf});
  }
@@ -160,7 +163,7 @@ function validateBattery(values, state){
 
 export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>false){
  const $=id=>root.querySelector('#'+id);
- root.innerHTML='<label for="dvr-file">DVR recording or OSD screenshot</label><input id="dvr-file" type="file" accept="video/*,image/*,.mp4,.mov,.avi,.mkv"><div class="small">Video stays on your device. The first OCR scan downloads its recognition engine and English model.</div><img id="dvr-still" style="display:none" alt=""><video id="dvr-video" muted playsinline preload="auto" style="display:none"></video><canvas id="dvr-frame" style="width:100%;display:block;background:#07111a;border:1px solid #48647b;border-radius:8px;touch-action:none;margin-top:10px;cursor:crosshair"></canvas><label for="dvr-seek">Select a clear OSD frame</label><input id="dvr-seek" type="range" min="0" max="1" step=".05" value="0" disabled><div class="small" id="dvr-time">0.0 s</div><label for="dvr-engine">Recognition engine</label><select id="dvr-engine"><option value="auto">Auto (analogue grid first)</option><option value="analog">Betaflight analogue grid</option><option value="ocr">Generic text OCR (digital / other)</option></select><button id="dvr-auto" type="button" disabled style="margin-top:10px">Auto Detect OSD</button><div class="small">Analogue mode matches the actual Betaflight glyphs and unit symbols. Generic OCR remains available for other OSDs. Review the suggested fields before adding.</div><div class="two" style="margin-top:10px"><button id="dvr-jump-preview" type="button" disabled>View overlay preview</button><button id="dvr-quick-export" type="button" disabled>Export overlay</button></div><div id="dvr-suggestions" hidden></div><label for="dvr-field">OSD value to capture</label><select id="dvr-field"></select><div class="small">Drag a tight box around the number (exclude icons and adjacent values). Choose a field, then repeat to add more.</div><div id="dvr-regions" style="margin-top:8px"></div><div class="two"><div><label for="dvr-rate">Scan rate</label><select id="dvr-rate"><option value="1">1 sample/s</option><option value="2" selected>2 samples/s</option><option value="4">4 samples/s</option></select></div><div><label for="dvr-preprocess">OSD contrast</label><select id="dvr-preprocess"><option value="light">White OSD (threshold)</option><option value="dark">Dark OSD (threshold)</option><option value="grey">Grayscale</option></select></div></div><div class="two" style="margin-top:10px"><button id="dvr-test" type="button" disabled>Preview this frame</button><button id="dvr-scan" type="button" disabled>Create animated overlay</button><button id="dvr-cancel" type="button" disabled>Cancel scan</button><button id="dvr-clear" type="button">Clear boxes</button></div><details style="margin-top:10px"><summary>OSD box profiles</summary><label for="dvr-profile">Profile name</label><input id="dvr-profile" placeholder="e.g. BoxPro 16:9"><div class="two" style="margin-top:8px"><button id="dvr-save" type="button">Save boxes</button><button id="dvr-restore" type="button">Load boxes</button></div></details><progress id="dvr-progress" max="1" value="0" style="width:100%;margin-top:12px"></progress><div id="dvr-message" class="small" role="status" aria-live="polite" style="white-space:pre-wrap">Choose a DVR to begin.</div>';
+ root.innerHTML='<label for="dvr-file">DVR recording or OSD screenshot</label><input id="dvr-file" type="file" accept="video/*,image/*,.mp4,.mov,.avi,.mkv"><div class="small">Video stays on your device. The first OCR scan downloads its recognition engine and English model.</div><img id="dvr-still" style="display:none" alt=""><video id="dvr-video" muted playsinline preload="auto" style="display:none"></video><canvas id="dvr-frame" style="width:100%;display:block;background:#07111a;border:1px solid #48647b;border-radius:8px;touch-action:none;margin-top:10px;cursor:crosshair"></canvas><label for="dvr-seek">Select a clear OSD frame</label><input id="dvr-seek" type="range" min="0" max="1" step=".05" value="0" disabled><div class="small" id="dvr-time">0.0 s</div><label for="dvr-engine">Recognition engine</label><select id="dvr-engine"><option value="auto">Auto (analogue grid first)</option><option value="analog">Betaflight analogue grid</option><option value="ocr">Generic text OCR (digital / other)</option><option value="dji">DJI / colourful digital OSD (experimental)</option></select><button id="dvr-auto" type="button" disabled style="margin-top:10px">Auto Detect OSD</button><div class="small">Analogue mode matches the actual Betaflight glyphs and unit symbols. Generic OCR remains available for other OSDs. Review the suggested fields before adding.</div><div class="two" style="margin-top:10px"><button id="dvr-jump-preview" type="button" disabled>View overlay preview</button><button id="dvr-quick-export" type="button" disabled>Export overlay</button></div><div id="dvr-suggestions" hidden></div><label for="dvr-field">OSD value to capture</label><select id="dvr-field"></select><div class="small">Drag a tight box around the number (exclude icons and adjacent values). Choose a field, then repeat to add more.</div><div id="dvr-regions" style="margin-top:8px"></div><div class="two"><div><label for="dvr-rate">Scan rate</label><select id="dvr-rate"><option value="1">1 sample/s</option><option value="2" selected>2 samples/s</option><option value="4">4 samples/s</option></select></div><div><label for="dvr-preprocess">OSD contrast</label><select id="dvr-preprocess"><option value="light">White OSD (threshold)</option><option value="dark">Dark OSD (threshold)</option><option value="grey">Grayscale</option></select></div></div><div class="two" style="margin-top:10px"><button id="dvr-test" type="button" disabled>Preview this frame</button><button id="dvr-scan" type="button" disabled>Create animated overlay</button><button id="dvr-cancel" type="button" disabled>Cancel scan</button><button id="dvr-clear" type="button">Clear boxes</button></div><details style="margin-top:10px"><summary>OSD box profiles</summary><label for="dvr-profile">Profile name</label><input id="dvr-profile" placeholder="e.g. BoxPro 16:9"><div class="two" style="margin-top:8px"><button id="dvr-save" type="button">Save boxes</button><button id="dvr-restore" type="button">Load boxes</button></div></details><progress id="dvr-progress" max="1" value="0" style="width:100%;margin-top:12px"></progress><div id="dvr-message" class="small" role="status" aria-live="polite" style="white-space:pre-wrap">Choose a DVR to begin.</div>';
  const v=$('dvr-video'),still=$('dvr-still'),canvas=$('dvr-frame'),ctx=canvas.getContext('2d'),select=$('dvr-field'),status=$('dvr-message');
  for(const [key,[label,unit]] of Object.entries(fields))select.add(new Option(label+(unit?' ('+unit+')':''),key));
  let boxes=[],suggestions=[],drag=null,url=null,busy=false,cancelled=false,worker=null,serial=0,isStill=false,analogFonts=null,analogGrid=null,hasFullScan=false,liveTask=null;
@@ -208,7 +211,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
   const c=document.createElement('canvas'),sx=Math.floor(b.x*videoWidth()),sy=Math.floor(b.y*videoHeight()),sw=Math.max(1,Math.round(b.w*videoWidth())),sh=Math.max(1,Math.round(b.h*videoHeight())),scale=clamp(55/sh,2,6),pad=12;
   c.width=Math.ceil(sw*scale)+pad*2;c.height=Math.ceil(sh*scale)+pad*2;const cx=c.getContext('2d',{willReadFrequently:true});cx.fillStyle='white';cx.fillRect(0,0,c.width,c.height);cx.imageSmoothingEnabled=false;cx.drawImage(frame,sx,sy,sw,sh,pad,pad,c.width-pad*2,c.height-pad*2);
   const pixels=cx.getImageData(pad,pad,c.width-pad*2,c.height-pad*2),data=pixels.data,mode=$('dvr-preprocess').value;
-  for(let i=0;i<data.length;i+=4){const lum=.299*data[i]+.587*data[i+1]+.114*data[i+2];const val=mode==='grey'?255-lum:mode==='dark'?(lum<70?0:255):(lum>180?0:255);data[i]=data[i+1]=data[i+2]=val}
+  for(let i=0;i<data.length;i+=4){const lum=.299*data[i]+.587*data[i+1]+.114*data[i+2];const val=$('dvr-engine').value==='dji'?(Math.max(data[i],data[i+1],data[i+2])>175?0:255):mode==='grey'?255-lum:mode==='dark'?(lum<70?0:255):(lum>180?0:255);data[i]=data[i+1]=data[i+2]=val}
   cx.putImageData(pixels,pad,pad);return c;
  }
  async function getWorker(){
@@ -253,7 +256,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
   c.width=Math.max(1,Math.round(videoWidth()*scale));c.height=Math.max(1,Math.round(videoHeight()*scale));
   const cx=c.getContext('2d',{willReadFrequently:true});cx.imageSmoothingEnabled=false;cx.drawImage(source(),0,0,c.width,c.height);
   const pixels=cx.getImageData(0,0,c.width,c.height),a=pixels.data,mode=$('dvr-preprocess').value;
-  for(let i=0;i<a.length;i+=4){const lum=.299*a[i]+.587*a[i+1]+.114*a[i+2];const n=mode==='grey'?255-lum:mode==='dark'?(lum<70?0:255):(lum>180?0:255);a[i]=a[i+1]=a[i+2]=n}
+  for(let i=0;i<a.length;i+=4){const lum=.299*a[i]+.587*a[i+1]+.114*a[i+2];const n=$('dvr-engine').value==='dji'?(Math.max(a[i],a[i+1],a[i+2])>175?0:255):mode==='grey'?255-lum:mode==='dark'?(lum<70?0:255):(lum>180?0:255);a[i]=a[i+1]=a[i+2]=n}
   cx.putImageData(pixels,0,0);return c;
  }
  async function autoProcess(){
@@ -274,7 +277,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
   const start=isStill?0:v.currentTime,session=serial;
   try{
    if(liveTask)await liveTask.catch(()=>{});
-   if($('dvr-engine').value!=='ocr'){
+   if(!['ocr','dji'].includes($('dvr-engine').value)){
     try{
      status.textContent='Matching Betaflight analogue OSD grid…';
      await new Promise(resolve=>setTimeout(resolve,0));
@@ -340,7 +343,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
  function scaledGrid(im){return {...analogGrid,x:analogGrid.x*im.width/analogGrid.refWidth,dx:analogGrid.dx*im.width/analogGrid.refWidth,y:analogGrid.y*im.height/analogGrid.refHeight,dy:analogGrid.dy*im.height/analogGrid.refHeight};}
  async function read(w,b,im,frame){
   if(b.analog&&analogGrid&&analogFonts&&im){const result=readAnalogNumber(im,scaledGrid(im),analogFonts[analogGrid.fontName],b);return {...result,value:parseReading(b.key,result.text,result.confidence)};}
-  const whitelist=b.key==='dvrFlightMode'?'ABCDEFGHIJKLMNOPQRSTUVWXYZ':b.key==='dvrTimer'?'0123456789:':'0123456789.-+:';
+  const whitelist=b.key==='dvrFlightMode'?'ABCDEFGHIJKLMNOPQRSTUVWXYZ':(b.key==='dvrTimer'||b.key==='djiTimer')?'0123456789:':'0123456789.-+:';
   await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:whitelist});
   const {data}=await w.recognize(crop(b,frame));const value=parseReading(b.key,data.text,data.confidence);
   return {value,text:String(data.text).trim(),confidence:Math.round(data.confidence||0)};
