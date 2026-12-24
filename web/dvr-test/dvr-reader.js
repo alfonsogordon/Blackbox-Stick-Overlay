@@ -95,6 +95,11 @@ export function frameCandidates(data,width,height,digital=false){
   const label=prev&&/^(ALT|ALTITUDE|HOME|DIST|DISTANCE|VBAT|BAT|PACK|CELL|VOLT|VOLTS|CURRENT|AMP|AMPS|LQ|LINK|RSSI|THR|THROTTLE|SAT|SATS|SATELLITES|HDG|COURSE|HEADING|LAT|LATITUDE|LON|LONG|LONGITUDE)$/.test(prev.text)?prev.text:'';
   const unit=next&&/^(V|A|MAH|KPH|MPH|KM\/H|DBM|M|FT|%|°)$/.test(next.text)?next.text:'';
   let key=guessOsdField(text,[label,unit].join(' '));
+  // Digital Betaflight cell voltage: require explicit voltage units and plausible cell range.
+  // Top-left is a fallback layout hint, not a universal DJI field assignment.
+  if(digital&&!key&&b.x0/width<.25&&b.y0/height<.30&&( /V$/.test(text)||next?.text==='V')){
+   const n=parseFloat(text);if(n>=2.5&&n<=4.5)key='vbatCellVoltage';
+  }
   if(/^[\d.]+MBPS$/.test(text)||next?.text==='MBPS')key='djiBitrate';
   if(prev&&/^(GOGGLES|GOGGLE)$/.test(prev.text)&&/^[\d.]+%$/.test(text))key='djiGogglesBattery';
   // Native DJI labels are stronger evidence than screen position alone.
@@ -332,7 +337,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
    }
    if(cancelled)throw Error('Auto detection cancelled. Existing boxes were preserved.');
    suggestions=mergeCandidates(frames);
-   if(gridSuggestions.length){const known=new Set(gridSuggestions.map(b=>canonicalKey(b.key)));suggestions=[...gridSuggestions,...suggestions.filter(b=>b.key?.startsWith('dji')&&!known.has(b.key))];}
+   if(gridSuggestions.length){const known=new Set(gridSuggestions.map(b=>canonicalKey(b.key)));suggestions=[...gridSuggestions,...suggestions.filter(b=>b.key&&!known.has(canonicalKey(b.key)))];}
    showSuggestions();
    status.textContent=suggestions.length?'Detected '+suggestions.length+' possible OSD regions. Review the yellow boxes and choose their fields.':'No consistent OSD text found. Try a clearer flying frame, another contrast mode, or draw boxes manually.';
   }catch(e){status.textContent=e.message||String(e)}
