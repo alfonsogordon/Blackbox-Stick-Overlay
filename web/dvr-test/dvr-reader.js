@@ -1,4 +1,4 @@
-import {grayImage,fitAnalogGrid,readAnalogGrid,analogCandidates,readAnalogNumber,discoverDigitalGrid} from './analog-osd.js?v=hd12';
+import {grayImage,fitAnalogGrid,readAnalogGrid,analogCandidates,readAnalogNumber,discoverDigitalGrid} from './analog-osd.js?v=hd13';
 // DVR-only experimental numeric OSD reader. All video decoding/OCR happens in the browser.
 export const fields={
  vbat:['Pack voltage','V',0,60,1,'v'],vbatCellVoltage:['Cell voltage','V',2,4.5,2,'v'],
