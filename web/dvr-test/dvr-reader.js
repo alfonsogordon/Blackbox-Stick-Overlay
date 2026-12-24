@@ -33,22 +33,115 @@ export function parseReading(key,text,confidence=100){
  if((key==='vbat'||key==='vbatCellVoltage')&&!s.includes('.'))return NaN;
  return v;
 }
+
+// Full-frame detection is deliberately conservative: matching text regions
+// must recur at the same screen position, and ambiguous types are left unassigned.
+const autoNorm=s=>String(s??'').trim().toUpperCase().replace(/−/g,'-').replace(/,/g,'.');
+const autoNumber=/^[+-]?\d+(?:\.\d+)?(?:[:]\d{1,3})?(?:KM\/H|KPH|MPH|MAH|DBM|FT|[VAM%°])?$/;
+export function guessOsdField(text,context=''){
+ const s=autoNorm(text).replace(/\s/g,''),ctx=autoNorm(context);
+ if(/^(ACRO|ANGLE|HORIZON|AIR|RESCUE|FAILSAFE)$/.test(s))return 'dvrFlightMode';
+ if(/^\d+:\d{1,3}$/.test(s)){
+  if(/\b(LQ|LINK)\b/.test(ctx)||Number(s.split(':')[1])>59)return Number(s.split(':')[1])<=100?'linkQuality':'';
+  if(/^\d{1,3}:[0-5]\d$/.test(s))return 'dvrTimer';
+  return '';
+ }
+ const numeric=s.match(/^[+-]?\d+(?:\.\d+)?/);
+ if(!numeric)return '';
+ const n=Number(numeric[0]),unit=s.slice(numeric[0].length);
+ const has=(r)=>r.test(ctx);
+ if(unit==='V'||has(/\b(VOLT|VOLTS|VBAT|BAT|CELL|V)\b/)){
+  if(has(/\bCELL\b/)&&n<=5.5)return 'vbatCellVoltage';
+  if(n>5.5&&n<=60||has(/\b(VBAT|BAT|PACK)\b/)&&n>=0&&n<=60)return 'vbat';
+  return ''; // 1S pack voltage vs average cell voltage is ambiguous.
+ }
+ if(unit==='A'||has(/\b(AMP|AMPS|CURRENT|A)\b/))return 'amperage';
+ if(unit==='MAH'||has(/\bMAH\b/))return 'mahDrawn';
+ if(unit==='MPH'||has(/\bMPH\b/))return 'gpsSpeedMph';
+ if(['KM/H','KPH'].includes(unit)||has(/\b(KM\/H|KPH)\b/))return 'gpsSpeed';
+ if(unit==='DBM'||has(/\bDBM\b/))return 'rssiDbm';
+ if(has(/\b(LQ|LINK)\b/))return 'linkQuality';
+ if(has(/\bRSSI\b/))return n<0?'rssiDbm':'rssiPercent';
+ if(has(/\b(THR|THROTTLE)\b/))return 'throttlePercent';
+ if(has(/\b(SAT|SATS|SATELLITES)\b/))return 'gpsNumSat';
+ if(has(/\b(LAT|LATITUDE)\b/))return 'gpsLat';
+ if(has(/\b(LON|LONG|LONGITUDE)\b/))return 'gpsLon';
+ if(has(/\b(HDG|COURSE|HEADING)\b/))return 'gpsGroundCourse';
+ if(has(/\b(ALT|ALTITUDE)\b/))return unit==='FT'||has(/\bFT\b/)?'gpsAltitudeFt':'gpsAltitude';
+ if(has(/\b(HOME|DIST|DISTANCE)\b/)&&unit!=='FT'&&!has(/\bFT\b/))return 'homeDistance';
+ return '';
+}
+function wordsFromOcr(data){
+ if(Array.isArray(data?.words)&&data.words.length)return data.words;
+ return (data?.blocks||[]).flatMap(b=>(b.paragraphs||[]).flatMap(p=>(p.lines||[]).flatMap(l=>l.words||[])));
+}
+const bboxOK=b=>b&&[b.x0,b.y0,b.x1,b.y1].every(Number.isFinite)&&b.x1>b.x0&&b.y1>b.y0;
+export function frameCandidates(data,width,height){
+ if(!(width>0&&height>0))return [];
+ const words=wordsFromOcr(data).filter(w=>bboxOK(w.bbox)&&Number(w.confidence)>=35).map(w=>({text:autoNorm(w.text),conf:Number(w.confidence),b:w.bbox}));
+ const result=[];
+ for(const w of words){
+  const text=w.text.replace(/\s/g,'');
+  if(!autoNumber.test(text)&&!/^(ACRO|ANGLE|HORIZON|AIR|RESCUE|FAILSAFE)$/.test(text))continue;
+  const b=w.b,h=b.y1-b.y0;
+  if(h<height*.007||h>height*.12||b.x1-b.x0>width*.30||w.conf<45)continue;
+  // Context is limited to immediate labels or units in the same line. Avoid
+  // applying units from separate telemetry elements in a row.
+  const same=words.filter(q=>q!==w&&Math.abs((q.b.y0+q.b.y1-b.y0-b.y1)/2)<h*.55);
+  const prev=same.filter(q=>q.b.x1<=b.x0+2&&b.x0-q.b.x1<h*1.15).sort((a,b)=>b.b.x1-a.b.x1)[0];
+  const next=same.filter(q=>q.b.x0>=b.x1-2&&q.b.x0-b.x1<h*.9).sort((a,b)=>a.b.x0-b.b.x0)[0];
+  const label=prev&&/^(ALT|ALTITUDE|HOME|DIST|DISTANCE|VBAT|BAT|PACK|CELL|VOLT|VOLTS|CURRENT|AMP|AMPS|LQ|LINK|RSSI|THR|THROTTLE|SAT|SATS|SATELLITES|HDG|COURSE|HEADING|LAT|LATITUDE|LON|LONG|LONGITUDE)$/.test(prev.text)?prev.text:'';
+  const unit=next&&/^(V|A|MAH|KPH|MPH|KM\/H|DBM|M|FT|%|°)$/.test(next.text)?next.text:'';
+  const key=guessOsdField(text,[label,unit].join(' '));
+  // A fixed-width numeric OSD can grow by a glyph; pad cautiously later.
+  result.push({x:b.x0/width,y:b.y0/height,w:(b.x1-b.x0)/width,h:h/height,text,key,conf:w.conf});
+ }
+ return result;
+}
+export function mergeCandidates(frames){
+ const clusters=[];
+ for(const [frame,items] of frames.entries())for(const item of items){
+  const cx=item.x+item.w/2,cy=item.y+item.h/2;
+  let best=null,score=Infinity;
+  for(const c of clusters){
+   if(c.frames.has(frame))continue;
+   const dx=Math.abs(cx-c.cx),dy=Math.abs(cy-c.cy);
+   if(dx>Math.min(.055,Math.max(.018,item.w*.6,c.w*.6))||dy>Math.max(.012,item.h*.5,c.h*.5))continue;
+   const d=dx+dy;if(d<score){best=c;score=d}
+  }
+  if(!best){best={frames:new Set(),items:[],cx,cy,w:item.w,h:item.h};clusters.push(best)}
+  best.frames.add(frame);best.items.push(item);
+  best.cx=best.items.reduce((n,v)=>n+v.x+v.w/2,0)/best.items.length;
+  best.cy=best.items.reduce((n,v)=>n+v.y+v.h/2,0)/best.items.length;
+  best.w=Math.max(best.w,item.w);best.h=Math.max(best.h,item.h);
+ }
+ return clusters.filter(c=>c.frames.size>=Math.min(2,frames.length)||c.items.some(v=>v.key&&v.conf>=85)).map(c=>{
+  const sorted=c.items.slice().sort((a,b)=>b.conf-a.conf),v=sorted[0];
+  const keys=[...new Set(c.items.map(i=>i.key).filter(Boolean))];
+  const key=keys.length===1?keys[0]:'';
+  const padX=Math.min(.008,Math.max(.003,c.h*.17)),padY=Math.max(.002,c.h*.15);
+  const x=Math.max(0,Math.min(...c.items.map(i=>i.x))-padX),y=Math.max(0,Math.min(...c.items.map(i=>i.y))-padY);
+  const x1=Math.min(1,Math.max(...c.items.map(i=>i.x+i.w))+padX),y1=Math.min(1,Math.max(...c.items.map(i=>i.y+i.h))+padY);
+  return {x,y,w:x1-x,h:y1-y,key,text:v.text,conf:Math.round(v.conf),hits:c.frames.size};
+ }).sort((a,b)=>b.hits-a.hits||Number(!!b.key)-Number(!!a.key)||b.conf-a.conf).slice(0,24).sort((a,b)=>a.y-b.y||a.x-b.x);
+}
+
 export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>false){
  const $=id=>root.querySelector('#'+id);
- root.innerHTML='<label for="dvr-file">DVR recording (OSD visible)</label><input id="dvr-file" type="file" accept="video/*,.mp4,.mov,.avi,.mkv"><div class="small">Video stays on your device. The first OCR scan downloads its recognition engine and English model.</div><video id="dvr-video" muted playsinline preload="auto" style="display:none"></video><canvas id="dvr-frame" style="width:100%;display:block;background:#07111a;border:1px solid #48647b;border-radius:8px;touch-action:none;margin-top:10px;cursor:crosshair"></canvas><label for="dvr-seek">Select a clear OSD frame</label><input id="dvr-seek" type="range" min="0" max="1" step=".05" value="0" disabled><div class="small" id="dvr-time">0.0 s</div><label for="dvr-field">OSD value to capture</label><select id="dvr-field"></select><div class="small">Drag a tight box around the number (exclude icons and adjacent values). Choose a field, then repeat to add more.</div><div id="dvr-regions" style="margin-top:8px"></div><div class="two"><div><label for="dvr-rate">Scan rate</label><select id="dvr-rate"><option value="1">1 sample/s</option><option value="2" selected>2 samples/s</option><option value="4">4 samples/s</option></select></div><div><label for="dvr-preprocess">OSD contrast</label><select id="dvr-preprocess"><option value="light">White OSD (threshold)</option><option value="dark">Dark OSD (threshold)</option><option value="grey">Grayscale</option></select></div></div><div class="two" style="margin-top:10px"><button id="dvr-test" type="button" disabled>Test this frame</button><button id="dvr-scan" type="button" disabled>Scan full DVR</button><button id="dvr-cancel" type="button" disabled>Cancel scan</button><button id="dvr-clear" type="button">Clear boxes</button></div><details style="margin-top:10px"><summary>OSD box profiles</summary><label for="dvr-profile">Profile name</label><input id="dvr-profile" placeholder="e.g. BoxPro 16:9"><div class="two" style="margin-top:8px"><button id="dvr-save" type="button">Save boxes</button><button id="dvr-restore" type="button">Load boxes</button></div></details><progress id="dvr-progress" max="1" value="0" style="width:100%;margin-top:12px"></progress><div id="dvr-message" class="small" role="status" aria-live="polite" style="white-space:pre-wrap">Choose a DVR to begin.</div>';
+ root.innerHTML='<label for="dvr-file">DVR recording (OSD visible)</label><input id="dvr-file" type="file" accept="video/*,.mp4,.mov,.avi,.mkv"><div class="small">Video stays on your device. The first OCR scan downloads its recognition engine and English model.</div><video id="dvr-video" muted playsinline preload="auto" style="display:none"></video><canvas id="dvr-frame" style="width:100%;display:block;background:#07111a;border:1px solid #48647b;border-radius:8px;touch-action:none;margin-top:10px;cursor:crosshair"></canvas><label for="dvr-seek">Select a clear OSD frame</label><input id="dvr-seek" type="range" min="0" max="1" step=".05" value="0" disabled><div class="small" id="dvr-time">0.0 s</div><button id="dvr-auto" type="button" disabled style="margin-top:10px">Auto Detect OSD</button><div class="small">Looks for numeric OSD text at fixed screen positions across the video. Review field assignments before adding.</div><div id="dvr-suggestions" hidden></div><label for="dvr-field">OSD value to capture</label><select id="dvr-field"></select><div class="small">Drag a tight box around the number (exclude icons and adjacent values). Choose a field, then repeat to add more.</div><div id="dvr-regions" style="margin-top:8px"></div><div class="two"><div><label for="dvr-rate">Scan rate</label><select id="dvr-rate"><option value="1">1 sample/s</option><option value="2" selected>2 samples/s</option><option value="4">4 samples/s</option></select></div><div><label for="dvr-preprocess">OSD contrast</label><select id="dvr-preprocess"><option value="light">White OSD (threshold)</option><option value="dark">Dark OSD (threshold)</option><option value="grey">Grayscale</option></select></div></div><div class="two" style="margin-top:10px"><button id="dvr-test" type="button" disabled>Test this frame</button><button id="dvr-scan" type="button" disabled>Scan full DVR</button><button id="dvr-cancel" type="button" disabled>Cancel scan</button><button id="dvr-clear" type="button">Clear boxes</button></div><details style="margin-top:10px"><summary>OSD box profiles</summary><label for="dvr-profile">Profile name</label><input id="dvr-profile" placeholder="e.g. BoxPro 16:9"><div class="two" style="margin-top:8px"><button id="dvr-save" type="button">Save boxes</button><button id="dvr-restore" type="button">Load boxes</button></div></details><progress id="dvr-progress" max="1" value="0" style="width:100%;margin-top:12px"></progress><div id="dvr-message" class="small" role="status" aria-live="polite" style="white-space:pre-wrap">Choose a DVR to begin.</div>';
  const v=$('dvr-video'),canvas=$('dvr-frame'),ctx=canvas.getContext('2d'),select=$('dvr-field'),status=$('dvr-message');
  for(const [key,[label,unit]] of Object.entries(fields))select.add(new Option(label+(unit?' ('+unit+')':''),key));
- let boxes=[],drag=null,url=null,busy=false,cancelled=false,worker=null,serial=0;
+ let boxes=[],suggestions=[],drag=null,url=null,busy=false,cancelled=false,worker=null,serial=0;
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const validVideo=()=>v.readyState>=2&&Number.isFinite(v.duration)&&v.duration>0;
- function controls(){const ready=validVideo();$('dvr-test').disabled=$('dvr-scan').disabled=busy||!ready||!boxes.length;$('dvr-cancel').disabled=!busy;$('dvr-seek').disabled=busy||!ready;for(const id of ['dvr-file','dvr-field','dvr-rate','dvr-preprocess','dvr-clear','dvr-save','dvr-restore'])$(id).disabled=busy;for(const b of root.querySelectorAll('[data-remove]'))b.disabled=busy;}
+ function controls(){const ready=validVideo();$('dvr-auto').disabled=busy||!ready;$('dvr-test').disabled=$('dvr-scan').disabled=busy||!ready||!boxes.length;$('dvr-cancel').disabled=!busy;$('dvr-seek').disabled=busy||!ready;for(const id of ['dvr-file','dvr-field','dvr-rate','dvr-preprocess','dvr-clear','dvr-save','dvr-restore'])$(id).disabled=busy;for(const b of root.querySelectorAll('[data-remove], [data-auto-control]'))b.disabled=busy;}
  function render(){
   if(!validVideo())return;
   const w=Math.min(900,v.videoWidth),h=Math.round(w*v.videoHeight/v.videoWidth);
   if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
   ctx.drawImage(v,0,0,w,h);ctx.lineWidth=2;ctx.font='12px system-ui';
-  for(const b of [...boxes,...(drag?.rect?[{...drag.rect,key:select.value}]:[])]){
-   const x=b.x*w,y=b.y*h;ctx.strokeStyle='#65f3d8';ctx.strokeRect(x,y,b.w*w,b.h*h);ctx.fillStyle='#0b1923';ctx.fillRect(x,Math.max(0,y-16),Math.min(w-x,ctx.measureText(fields[b.key][0]).width+8),16);ctx.fillStyle='#65f3d8';ctx.fillText(fields[b.key][0],x+4,Math.max(12,y-4));
+  for(const b of [...suggestions.map((b,i)=>({...b,suggestion:true,number:i+1})),...boxes,...(drag?.rect?[{...drag.rect,key:select.value}]:[])]){
+   const x=b.x*w,y=b.y*h,colour=b.suggestion?'#f5ca78':'#65f3d8',label=b.suggestion?String(b.number)+(b.key?' · '+fields[b.key][0]:' · ?'):fields[b.key][0];ctx.strokeStyle=colour;ctx.strokeRect(x,y,b.w*w,b.h*h);ctx.fillStyle='#0b1923';ctx.fillRect(x,Math.max(0,y-16),Math.min(w-x,ctx.measureText(label).width+8),16);ctx.fillStyle=colour;ctx.fillText(label,x+4,Math.max(12,y-4));
   }
   $('dvr-time').textContent=v.currentTime.toFixed(2)+' / '+v.duration.toFixed(2)+' s';
  }
@@ -61,11 +154,11 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
  canvas.addEventListener('pointermove',e=>{if(!drag)return;const a=drag.start,b=point(e);drag.rect={x:Math.min(a.x,b.x),y:Math.min(a.y,b.y),w:Math.abs(a.x-b.x),h:Math.abs(a.y-b.y)};render()});
  canvas.addEventListener('pointerup',()=>{if(!drag)return;const r=drag.rect;drag=null;if(r&&r.w*canvas.width>=8&&r.h*canvas.height>=6){const key=select.value;boxes=boxes.filter(b=>canonicalKey(b.key)!==canonicalKey(key));boxes.push({...r,key});list()}render()});
  canvas.addEventListener('pointercancel',()=>{drag=null;render()});
- $('dvr-file').onchange=()=>{if(isExporting())return;onInvalidate();serial++;const file=$('dvr-file').files[0];if(url)URL.revokeObjectURL(url);url=null;v.removeAttribute('src');v.load();if(file){url=URL.createObjectURL(file);v.src=url;status.textContent='Opening video…'}controls()};
- v.addEventListener('loadeddata',()=>{if(!validVideo()||v.duration>3600){status.textContent='Use a browser-playable video under one hour.';return}const s=$('dvr-seek');s.max=Math.max(0,v.duration-.02);s.value=0;status.textContent='Draw boxes around the OSD values, then test recognition.';render();controls()});
+ $('dvr-file').onchange=()=>{if(isExporting())return;onInvalidate();serial++;suggestions=[];showSuggestions();const file=$('dvr-file').files[0];if(url)URL.revokeObjectURL(url);url=null;v.removeAttribute('src');v.load();if(file){url=URL.createObjectURL(file);v.src=url;status.textContent='Opening video…'}controls()};
+ v.addEventListener('loadeddata',()=>{if(!validVideo()||v.duration>3600){status.textContent='Use a browser-playable video under one hour.';return}const s=$('dvr-seek');s.max=Math.max(0,v.duration-.02);s.value=0;status.textContent='Auto Detect OSD, or draw your own boxes, then test recognition.';render();controls()});
  v.addEventListener('error',()=>{status.textContent='This video cannot be decoded by your browser. Try converting to H.264 MP4.';controls()});
  v.addEventListener('seeked',render);$('dvr-seek').oninput=()=>{if(validVideo()&&!busy)v.currentTime=Number($('dvr-seek').value)};
- $('dvr-clear').onclick=()=>{boxes=[];list();render()};
+ $('dvr-clear').onclick=()=>{boxes=[];suggestions=[];showSuggestions();list();render()};
  $('dvr-save').onclick=()=>{const name=$('dvr-profile').value.trim();if(!name||!boxes.length){status.textContent='Enter a profile name and draw at least one box.';return}try{localStorage.setItem('studio-dvr-profile:'+name,JSON.stringify({boxes:boxes.map(({key,x,y,w,h})=>({key,x,y,w,h})),contrast:$('dvr-preprocess').value}));status.textContent='Saved '+name+' on this device.'}catch(e){status.textContent=e.message}};
  $('dvr-restore').onclick=()=>{try{const p=JSON.parse(localStorage.getItem('studio-dvr-profile:'+$('dvr-profile').value.trim()));if(!p||!Array.isArray(p.boxes))throw Error('No saved profile found.');boxes=p.boxes.filter(b=>fields[b.key]&&[b.x,b.y,b.w,b.h].every(Number.isFinite)&&b.x>=0&&b.y>=0&&b.w>0&&b.h>0&&b.x+b.w<=1.00001&&b.y+b.h<=1.00001);if(['light','dark','grey'].includes(p.contrast))$('dvr-preprocess').value=p.contrast;list();render();status.textContent='Profile loaded. Test boxes against this recording.'}catch(e){status.textContent=e.message}};
  function seek(t){return new Promise((resolve,reject)=>{t=Math.min(Math.max(0,t),Math.max(0,v.duration-.015));if(Math.abs(v.currentTime-t)<.005&&v.readyState>=2){resolve();return}let timer;const done=()=>{clearTimeout(timer);v.removeEventListener('seeked',done);resolve()};v.addEventListener('seeked',done);timer=setTimeout(()=>{v.removeEventListener('seeked',done);reject(Error('Video seek timed out.'))},10000);v.currentTime=t})}
@@ -85,6 +178,72 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
   worker=await globalThis.Tesseract.createWorker('eng',1,{logger:m=>{if(m.status!=='recognizing text')status.textContent='OCR: '+m.status+' '+Math.round((m.progress||0)*100)+'%'}});
   return worker;
  }
+
+ function showSuggestions(){
+  const host=$('dvr-suggestions');host.replaceChildren();host.hidden=!suggestions.length;if(!suggestions.length)return;
+  host.style.cssText='border:1px solid #795f36;padding:10px;border-radius:9px;margin-top:10px';
+  const title=document.createElement('strong');title.textContent='Review detected OSD';host.append(title);
+  const explanation=document.createElement('div');explanation.className='small';explanation.textContent='Yellow boxes are suggestions. Choose the field for each useful value. Unassigned regions will not be scanned.';host.append(explanation);
+  for(const [i,b] of suggestions.entries()){
+   const row=document.createElement('div');row.style.cssText='display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;border-top:1px solid #34465f;margin-top:7px;padding-top:7px';
+   const name=document.createElement('span');name.style.cssText='font-size:12px;color:#f5ca78;overflow-wrap:anywhere';name.textContent=(i+1)+'. '+b.text+' · '+b.hits+' frame'+(b.hits===1?'':'s')+' · OCR '+b.conf+'%';
+   const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.title='Discard suggestion';remove.setAttribute('aria-label','Discard suggestion '+(i+1));remove.style.cssText='width:auto;padding:4px 9px';remove.dataset.autoControl='1';remove.onclick=()=>{suggestions.splice(i,1);showSuggestions();render()};
+   const choice=document.createElement('select');choice.dataset.autoControl='1';choice.style.gridColumn='1/-1';choice.setAttribute('aria-label','Field for detection '+(i+1));choice.add(new Option('Ignore / choose field',''));for(const [key,[label,unit]] of Object.entries(fields))choice.add(new Option(label+(unit?' ('+unit+')':''),key));choice.value=b.key;choice.onchange=()=>{b.key=choice.value;render()};
+   row.append(name,remove,choice);host.append(row);
+  }
+  const apply=document.createElement('button');apply.type='button';apply.textContent='Add assigned OSD boxes';apply.dataset.autoControl='1';apply.style.marginTop='10px';apply.onclick=()=>{
+   const occupied=new Set(boxes.map(b=>canonicalKey(b.key)));let n=0;const remaining=[];
+   for(const b of suggestions){
+    if(!b.key){remaining.push(b);continue}
+    if(occupied.has(canonicalKey(b.key))){remaining.push(b);continue}
+    boxes.push({key:b.key,x:b.x,y:b.y,w:b.w,h:b.h});occupied.add(canonicalKey(b.key));n++;
+   }
+   suggestions=remaining;showSuggestions();list();render();
+   status.textContent=n?'Added '+n+' detected fields. Test this frame before scanning. Existing boxes were preserved.':'Choose a field that has not already been assigned.';
+  };host.append(apply);
+  const discard=document.createElement('button');discard.type='button';discard.textContent='Dismiss remaining suggestions';discard.dataset.autoControl='1';discard.style.marginTop='6px';discard.onclick=()=>{suggestions=[];showSuggestions();render()};host.append(discard);
+  controls();
+ }
+ function detectionImage(){
+  const c=document.createElement('canvas'),scale=Math.min(2,2400/v.videoWidth,1600/v.videoHeight);
+  c.width=Math.max(1,Math.round(v.videoWidth*scale));c.height=Math.max(1,Math.round(v.videoHeight*scale));
+  const cx=c.getContext('2d',{willReadFrequently:true});cx.imageSmoothingEnabled=false;cx.drawImage(v,0,0,c.width,c.height);
+  const pixels=cx.getImageData(0,0,c.width,c.height),a=pixels.data,mode=$('dvr-preprocess').value;
+  for(let i=0;i<a.length;i+=4){const lum=.299*a[i]+.587*a[i+1]+.114*a[i+2];const n=mode==='grey'?255-lum:mode==='dark'?(lum<70?0:255):(lum>180?0:255);a[i]=a[i+1]=a[i+2]=n}
+  cx.putImageData(pixels,0,0);return c;
+ }
+ async function autoDetect(){
+  if(busy||isExporting()||!validVideo())return;
+  busy=true;cancelled=false;controls();$('dvr-progress').value=0;
+  const start=v.currentTime,session=serial;
+  try{
+   const w=await getWorker(),end=Math.max(0,v.duration-.02);
+   // Seek away from the chosen frame to distinguish motion in the scenery
+   // from an OSD that remains in a fixed position.
+   const times=[start,Math.min(end,start+Math.min(3,end*.3)),Math.max(0,start-Math.min(3,end*.3)),end*.6].filter((t,i,a)=>a.slice(0,i).every(q=>Math.abs(t-q)>.12)).slice(0,3);
+   const frames=[];
+   await w.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:''});
+   for(const [i,t] of times.entries()){
+    if(cancelled||serial!==session)throw Error('Auto detection cancelled. Existing boxes were preserved.');
+    status.textContent='Detecting OSD · frame '+(i+1)+' of '+times.length+'…';
+    await seek(t);const image=detectionImage();
+    const {data}=await w.recognize(image,{}, {blocks:true,text:true});
+    frames.push(frameCandidates(data,image.width,image.height));
+    $('dvr-progress').value=(i+1)/times.length;
+   }
+   if(cancelled)throw Error('Auto detection cancelled. Existing boxes were preserved.');
+   suggestions=mergeCandidates(frames);
+   showSuggestions();
+   status.textContent=suggestions.length?'Detected '+suggestions.length+' possible OSD regions. Review the yellow boxes and choose their fields.':'No consistent OSD text found. Try a clearer flying frame, another contrast mode, or draw boxes manually.';
+  }catch(e){status.textContent=e.message||String(e)}
+  finally{
+   try{if(validVideo())await seek(start)}catch(e){}
+   busy=false;controls();
+   if(validVideo()){$('dvr-seek').value=Math.min(v.currentTime,Number($('dvr-seek').max));render()}
+  }
+ }
+ $('dvr-auto').onclick=autoDetect;
+
  async function read(w,b){
   const whitelist=b.key==='dvrFlightMode'?'ABCDEFGHIJKLMNOPQRSTUVWXYZ':b.key==='dvrTimer'?'0123456789:':'0123456789.-+:';
   await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:whitelist});
