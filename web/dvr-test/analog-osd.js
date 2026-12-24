@@ -177,6 +177,24 @@ export function readAnalogNumber(image,grid,font,region){
  const cell=new Float32Array(N);
  if(region.arrow){const masks=compile(font).filter(v=>v.code>=0x60&&v.code<=0x6f);sampleCell(image,grid,region.gridStart,region.gridRow,cell);const v=bestGlyph(cell,masks);return {text:String(((8-(v.code-0x60)+16)%16)*22.5),confidence:v.score>.25?80:0};}
  const allMasks=compile(font),masks=allMasks.filter(v=>numCodes.has(v.code)),digits=[],scores=[];let uncertain=false;
+ if(/^gpsAltitude/.test(region.key)){
+  const start=Math.max(0,region.gridStart-3),end=Math.min(grid.cols||30,region.gridEnd+3),row=[];
+  for(let c=start;c<end;c++){sampleCell(image,grid,c,region.gridRow,cell);const g=bestGlyph(cell,allMasks);row.push(g.score>=.18?g:{code:32,score:0});}
+  const candidates=[];
+  for(let i=0;i<row.length;){
+   if(!numCodes.has(row[i].code)){i++;continue;}
+   const a=i;while(i<row.length&&numCodes.has(row[i].code))i++;
+   const text=row.slice(a,i).map(g=>String.fromCharCode(g.code)).join('');
+   if(!/^-?\d{1,5}(?:\.\d{1,2})?$/.test(text))continue;
+   const prefix=row[a-1]?.code===0x7f,suffix=row[i]?.code===(region.key==='gpsAltitudeFt'?15:12);
+   if(!prefix&&!suffix)continue;
+   const confidence=Math.round(Math.min(95,row.slice(a,i).reduce((n,g)=>n+g.score,0)/(i-a)*165));
+   candidates.push({text,confidence,rank:(prefix?2:0)+(suffix?2:0)+confidence/100-Math.abs(start+a-region.gridStart)*.1});
+  }
+  candidates.sort((a,b)=>b.rank-a.rank);
+  if(candidates[0]?.confidence>=55)return candidates[0];
+ }
+
  for(let c=region.scanStart??region.gridStart;c<(region.scanEnd??region.gridEnd);c++){
   sampleCell(image,grid,c,region.gridRow,cell);
   const v=bestGlyph(cell,masks);
