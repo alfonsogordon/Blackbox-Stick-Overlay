@@ -225,7 +225,7 @@ import {loadBinary, sampleBinary, getBinaryFields, sampleBinaryFields, getBinary
 import {createMovPng,movPngStructure} from '../mov-png.js';
 import {matchDjiMotion} from '../dji-motion-match.js';
 import {matchGoProMotion} from '../gopro-motion-match.js?v=1.0.1';
-import {createDvrReader,fields as dvrFields} from './dvr-reader.js?v=packvolts3';
+import {createDvrReader,fields as dvrFields} from './dvr-reader.js?v=packvolts4';
 'use strict';
 const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d');
 let dvrMode=false,dvrReader=null,dvrStaticFrame=false,dvrPreviewClip=false,dvrLivePreview=false;
@@ -596,7 +596,7 @@ function packGaugeVoltage(t){
  const seconds=Number($('packgaugesmoothing')?.value??'1.5');
  const raw=seconds>0?smoothedTelemetryAt(logTime,item.i,seconds):telemetryAt(logTime,item.i);
  if(raw===null||raw<=0||!Number.isFinite(raw))return null;
- const source=item.unit?.value||item.spec?.defaultSource||'v';
+ const source=dvrMode?'v':item.unit?.value||item.spec?.defaultSource||'v';
  const value=source==='cv'?raw/100:source==='mv'?raw/1000:raw;
  return value>0&&value<100?value:null;
 }
@@ -3818,7 +3818,7 @@ const f16Fields=()=>({
 });
 function f16Physical(item,at,factors,smooth=false){
  const v=smooth?f16SmoothRead(item,at):f16Read(item,at);if(v===null)return null;
- let unit=item?.unit?.value||'raw';
+ let unit=dvrMode&&item?.spec?.kind==='voltage'?'v':item?.unit?.value||'raw';
  if(unit==='raw'&&demoMode&&factors===f16SpeedFactors&&f16Norm(item.name)==='gpsspeed')unit='cmps';
  if(unit==='raw'&&(/mps$/.test(f16Norm(item.name))||/\(m\/s\)/i.test(item.name))&&factors===f16SpeedFactors)unit='mps';
  if(unit==='raw'&&factors===f16SpeedFactors){if(/\(cm\/s\)/i.test(item.name))unit='cmps';else if(/\(km\/h\)|kph$/i.test(item.name))unit='kph';else if(/\(mph\)/i.test(item.name))unit='mph';else if(/\(knots\)|knots$/i.test(item.name))unit='knots'}
@@ -3938,7 +3938,7 @@ function f16Route(fields,at){
  return points.length?{points,total:points[points.length-1].total}:null;
 }
 function f16Power(fields,at){
- const item=fields.volts,raw=f16Read(item,at),u=item?.unit?.value;
+ const item=fields.volts,raw=f16Read(item,at),u=dvrMode?'v':item?.unit?.value;
  const scale=u==='cv'?.01:u==='mv'?.001:u==='v'?1:null;
  const voltage=raw!==null&&scale!==null?raw*scale:null;
  const cells=voltage!==null&&item?.cellCount?stableCellCount(item,voltage):null;
