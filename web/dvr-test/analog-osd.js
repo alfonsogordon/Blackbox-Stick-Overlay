@@ -154,6 +154,12 @@ export function analogCandidates(rows,grid,image){
    // Include a limited amount of blank left padding for right-aligned numbers.
    let scanStart=start;while(scanStart>0&&start-scanStart<2&&row[scanStart-1].code===32)scanStart--;
    rect.scanStart=scanStart;rect.scanEnd=end;
+   if(keysByPrefix[prev]===key||key==='gpsAltitudeFt'){
+    rect.anchorBefore=start-1;
+    let e=end;while(e<row.length&&e-end<3&&row[e].code===32)e++;
+    rect.scanEnd=e;
+   }else if(keysBySuffix[next]||next===12||next===15){rect.anchorAfter=end;}
+
    if(rect.w>0&&rect.h>0)out.push({...rect,key,text,conf,hits:1,analog:true,uncertain:row.slice(start,end).some(v=>v.uncertain||(key==='rssiDbm'&&v.margin<.025))});
   }
  }
@@ -170,12 +176,14 @@ export function analogCandidates(rows,grid,image){
 export function readAnalogNumber(image,grid,font,region){
  const cell=new Float32Array(N);
  if(region.arrow){const masks=compile(font).filter(v=>v.code>=0x60&&v.code<=0x6f);sampleCell(image,grid,region.gridStart,region.gridRow,cell);const v=bestGlyph(cell,masks);return {text:String(((8-(v.code-0x60)+16)%16)*22.5),confidence:v.score>.25?80:0};}
- const masks=compile(font).filter(v=>numCodes.has(v.code)),digits=[],scores=[];let uncertain=false;
+ const allMasks=compile(font),masks=allMasks.filter(v=>numCodes.has(v.code)),digits=[],scores=[];let uncertain=false;
  for(let c=region.scanStart??region.gridStart;c<(region.scanEnd??region.gridEnd);c++){
   sampleCell(image,grid,c,region.gridRow,cell);
   const v=bestGlyph(cell,masks);
   const optional=c<region.gridStart||c>=region.gridEnd;
-  if(v.score<(optional?.34:.18)){digits.push(' ');continue}
+  const actual=bestGlyph(cell,allMasks);
+  if(optional&&(!numCodes.has(actual.code)||actual.score<.175)){digits.push(' ');continue;}
+  if(v.score<(optional?.23:.18)){digits.push(' ');continue}
   digits.push(String.fromCharCode(v.code));scores.push(v.score);if(v.uncertain||(region.key==='rssiDbm'&&v.margin<.025))uncertain=true;
  }
  const text=digits.join('').trim();
