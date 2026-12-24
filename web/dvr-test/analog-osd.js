@@ -181,3 +181,31 @@ export function readAnalogNumber(image,grid,font,region){
  const text=digits.join('').trim();
  return {text,confidence:/\s/.test(text)||!text?0:uncertain?49:Math.round(Math.min(95,Math.max(0,(scores.reduce((a,b)=>a+b,0)/Math.max(1,scores.length))*165)))};
 }
+
+ // Experimental digital grid matching. Colour is reduced to maximum channel
+ // intensity before entry; native DJI text is handled separately by OCR.
+ export function fitDigitalGrid(image,fonts){
+  const {width:W,height:H}=image,masks=compile(fonts.default,true).filter(g=>numCodes.has(g.code));
+  let best=null;
+  for(const cols of [30,50,53,60])for(const rows of [13,16,18,20,22]){
+   for(const inset of [0,.125])for(const offset of [0,.5]){
+    const grid={x:W*inset,dx:W*(1-2*inset)/cols,y:offset*H/rows,dy:H/rows,rows,cols};
+    const cell=new Float32Array(N),hits=[];
+    for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+     sampleCell(image,grid,c,r,cell);const g=bestGlyph(cell,masks);
+     if(g.score>.30&&g.margin>.015)hits.push(g.score);
+    }
+    hits.sort((a,b)=>b-a);
+    const quality=hits.slice(0,35).reduce((a,b)=>a+b,0)/35;
+    if(!best||quality>best.quality)best={...grid,quality,fontName:'default'};
+   }
+  }
+  return best&&best.quality>.19?best:null;
+ }
+ export function readDigitalGrid(image,grid,font){
+  const masks=compile(font),cell=new Float32Array(N),rows=[];
+  for(let r=0;r<grid.rows;r++){
+   const row=[];for(let c=0;c<grid.cols;c++){sampleCell(image,grid,c,r,cell);const v=bestGlyph(cell,masks);row.push(v.score>=.25?v:{code:32,score:v.score,margin:v.margin});}rows.push(row);
+  }
+  return rows;
+ }
