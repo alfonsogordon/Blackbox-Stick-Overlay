@@ -1,0 +1,3 @@
+# DVR Only experimental test
+
+Choose DVR Only in Telemetry Source, load a browser-playable recording, scrub to a clear frame, and draw a tight rectangle around one numeric OSD value per selected field. Test this frame to inspect OCR, then scan full DVR. Use the overlay theme controls and export as normal, starting at video time 00:00. The OCR runtime/model downloads on first use; video frames remain local. Low-confidence and invalid reads are missing, not zero. No raw sticks, gyro or inferred arm timing. Profiles are saved locally. Automatic region detection and graphical horizon reading are not implemented. Test against real DVR footage before trusting extracted values. This branch is not the production Pages site.
