@@ -225,7 +225,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
   const c=document.createElement('canvas'),sx=Math.floor(b.x*videoWidth()),sy=Math.floor(b.y*videoHeight()),sw=Math.max(1,Math.round(b.w*videoWidth())),sh=Math.max(1,Math.round(b.h*videoHeight())),scale=clamp(55/sh,2,6),pad=12;
   c.width=Math.ceil(sw*scale)+pad*2;c.height=Math.ceil(sh*scale)+pad*2;const cx=c.getContext('2d',{willReadFrequently:true});cx.fillStyle='white';cx.fillRect(0,0,c.width,c.height);cx.imageSmoothingEnabled=false;cx.drawImage(frame,sx,sy,sw,sh,pad,pad,c.width-pad*2,c.height-pad*2);
   const pixels=cx.getImageData(pad,pad,c.width-pad*2,c.height-pad*2),data=pixels.data,mode=$('dvr-preprocess').value;
-  for(let i=0;i<data.length;i+=4){const lum=.299*data[i]+.587*data[i+1]+.114*data[i+2];const val=$('dvr-engine').value==='dji'?(Math.max(data[i],data[i+1],data[i+2])>175?0:255):mode==='grey'?255-lum:mode==='dark'?(lum<70?0:255):(lum>180?0:255);data[i]=data[i+1]=data[i+2]=val}
+  for(let i=0;i<data.length;i+=4){const lum=.299*data[i]+.587*data[i+1]+.114*data[i+2];const val=(b.digital||$('dvr-engine').value==='dji'||($('dvr-engine').value==='auto'&&videoWidth()/videoHeight()>1.5))?(Math.max(data[i],data[i+1],data[i+2])>175?0:255):mode==='grey'?255-lum:mode==='dark'?(lum<70?0:255):(lum>180?0:255);data[i]=data[i+1]=data[i+2]=val}
   cx.putImageData(pixels,pad,pad);return c;
  }
  async function getWorker(){
@@ -270,7 +270,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
   c.width=Math.max(1,Math.round(videoWidth()*scale));c.height=Math.max(1,Math.round(videoHeight()*scale));
   const cx=c.getContext('2d',{willReadFrequently:true});cx.imageSmoothingEnabled=false;cx.drawImage(source(),0,0,c.width,c.height);
   const pixels=cx.getImageData(0,0,c.width,c.height),a=pixels.data,mode=$('dvr-preprocess').value;
-  for(let i=0;i<a.length;i+=4){const lum=.299*a[i]+.587*a[i+1]+.114*a[i+2];const n=$('dvr-engine').value==='dji'?(Math.max(a[i],a[i+1],a[i+2])>175?0:255):mode==='grey'?255-lum:mode==='dark'?(lum<70?0:255):(lum>180?0:255);a[i]=a[i+1]=a[i+2]=n}
+  for(let i=0;i<a.length;i+=4){const lum=.299*a[i]+.587*a[i+1]+.114*a[i+2];const n=($('dvr-engine').value==='dji'||($('dvr-engine').value==='auto'&&videoWidth()/videoHeight()>1.5))?(Math.max(a[i],a[i+1],a[i+2])>175?0:255):mode==='grey'?255-lum:mode==='dark'?(lum<70?0:255):(lum>180?0:255);a[i]=a[i+1]=a[i+2]=n}
   cx.putImageData(pixels,0,0);return c;
  }
  async function autoProcess(){
@@ -331,7 +331,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
    // Seek away from the chosen frame to distinguish motion in the scenery
    // from an OSD that remains in a fixed position.
    const times=(isStill?[0]:digital?[.08,.22,.38,.54,.70,.86].map(p=>end*p):[start,Math.min(end,start+Math.min(3,end*.3)),Math.max(0,start-Math.min(3,end*.3)),end*.6]).filter((t,i,a)=>a.slice(0,i).every(q=>Math.abs(t-q)>.12));
-   const frames=[];
+   const frames=[],cellHits=[];
    await w.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:''});
    for(const [i,t] of times.entries()){
     if(cancelled||serial!==session)throw Error('Auto detection cancelled. Existing boxes were preserved.');
@@ -339,10 +339,28 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
     await seek(t);const image=detectionImage();
     const {data}=await w.recognize(image,{}, {blocks:true,text:true});
     frames.push(frameCandidates(data,image.width,image.height,digital));
+    if(digital){
+     // Search the upper left of the active picture, including pillarboxed 4:3.
+     const c=document.createElement('canvas'),cx=c.getContext('2d',{willReadFrequently:true});
+     const x=.10,y=.02,ww=.30,hh=.24;
+     c.width=Math.round(image.width*ww*2);c.height=Math.round(image.height*hh*2);
+     cx.imageSmoothingEnabled=false;cx.drawImage(image,image.width*x,image.height*y,image.width*ww,image.height*hh,0,0,c.width,c.height);
+     const out=await w.recognize(c,{}, {blocks:true,text:true});
+     for(const word of wordsFromOcr(out.data)){
+      const m=String(word.text).replace(/,/g,'.').match(/(?:^|[^0-9])([234]\.\d{2})(?:[^0-9]|$)/);
+      if(!m||!bboxOK(word.bbox)||word.confidence<40||+m[1]<2.5||+m[1]>4.5)continue;
+      const b=word.bbox;cellHits.push({frame:i,x:x+b.x0/c.width*ww,y:y+b.y0/c.height*hh,w:(b.x1-b.x0)/c.width*ww,h:(b.y1-b.y0)/c.height*hh,text:m[1],key:'vbatCellVoltage',conf:word.confidence,digital:true});
+     }
+    }
     $('dvr-progress').value=(i+1)/times.length;
    }
    if(cancelled)throw Error('Auto detection cancelled. Existing boxes were preserved.');
    suggestions=mergeCandidates(frames);
+   if(digital&&!suggestions.some(b=>b.key==='vbatCellVoltage')&&!gridSuggestions.some(b=>b.key==='vbatCellVoltage')){
+    const grouped=times.map((_,i)=>cellHits.filter(b=>b.frame===i));
+    const cell=mergeCandidates(grouped).filter(b=>b.hits>=2).sort((a,b)=>b.hits-a.hits||b.conf-a.conf)[0];
+    if(cell)suggestions.push({...cell,digital:true});
+   }
    if(gridSuggestions.length){const known=new Set(gridSuggestions.map(b=>canonicalKey(b.key)));suggestions=[...gridSuggestions,...suggestions.filter(b=>b.key&&!known.has(canonicalKey(b.key)))];}
    showSuggestions();
    status.textContent=suggestions.length?'Detected '+suggestions.length+' possible OSD regions. Review the yellow boxes and choose their fields.':'No consistent OSD text found. Try a clearer flying frame, another contrast mode, or draw boxes manually.';
