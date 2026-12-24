@@ -340,6 +340,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
         for(const a of ranked){const key=canonicalKey(a[0].key);if(used.has(key))continue;used.add(key);a.sort((x,y)=>y.conf-x.conf);found.push({...a[0],scanStart:Math.min(...a.map(b=>b.scanStart??b.gridStart)),scanEnd:Math.max(...a.map(b=>b.scanEnd??b.gridEnd)),hits:a.length});}
        }
        glyphFields=found;
+       if(found.filter(b=>b.key).length>=8){suggestions=found;return;}
        status.textContent='Glyph matching complete · '+found.filter(b=>b.key).length+' fields. Checking remaining OSD…';
       }
      }
@@ -467,5 +468,5 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
   })().finally(()=>{liveTask=null});
   return liveTask;
  }
- return {isBusy:()=>busy,sampleLive,liveRate:()=>Number($('dvr-rate').value)||2};
+ return {isBusy:()=>busy,sampleLive,liveRate:()=>analogGrid&&boxes.length&&boxes.every(b=>b.analog)?10:(Number($('dvr-rate').value)||2)};
 }
