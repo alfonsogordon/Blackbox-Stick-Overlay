@@ -38,7 +38,7 @@ export function parseReading(key,text,confidence=100){
 // Full-frame detection is deliberately conservative: matching text regions
 // must recur at the same screen position, and ambiguous types are left unassigned.
 const autoNorm=s=>String(s??'').trim().toUpperCase().replace(/−/g,'-').replace(/,/g,'.');
-const autoNumber=/^[+-]?\d+(?:\.\d+)?(?:[:]\d{1,3})?(?:KM\/H|KPH|MPH|MAH|DBM|FT|[VAM%°])?$/;
+const autoNumber=/^[+-]?\d+(?:\.\d+)?(?:[:]\d{1,3})?(?:KM\/H|KPH|MPH|MAH|DBM|MW|FT|[VAM%°])?$/;
 export function guessOsdField(text,context=''){
  const s=autoNorm(text).replace(/\s/g,''),ctx=autoNorm(context);
  if(/^(ACRO|ANGLE|HORIZON|AIR|RESCUE|FAILSAFE)$/.test(s))return 'dvrFlightMode';
@@ -52,17 +52,18 @@ export function guessOsdField(text,context=''){
  const n=Number(numeric[0]),unit=s.slice(numeric[0].length);
  const has=(r)=>r.test(ctx);
  if(unit==='V'||has(/\b(VOLT|VOLTS|VBAT|BAT|CELL|V)\b/)){
-  if(has(/\bCELL\b/)&&n<=5.5)return 'vbatCellVoltage';
+  if((has(/\bCELL\b/ )||unit==='V')&&n>=2.5&&n<=4.5)return 'vbatCellVoltage';
   if(n>5.5&&n<=60||has(/\b(VBAT|BAT|PACK)\b/)&&n>=0&&n<=60)return 'vbat';
   return ''; // 1S pack voltage vs average cell voltage is ambiguous.
  }
+ if(unit==='MW'||has(/\bMW\b/))return 'vtxPowerMw';
  if(unit==='A'||has(/\b(AMP|AMPS|CURRENT|A)\b/))return 'amperage';
  if(unit==='MAH'||has(/\bMAH\b/))return 'mahDrawn';
  if(unit==='MPH'||has(/\bMPH\b/))return 'gpsSpeedMph';
  if(['KM/H','KPH'].includes(unit)||has(/\b(KM\/H|KPH)\b/))return 'gpsSpeed';
  if(unit==='DBM'||has(/\bDBM\b/))return 'rssiDbm';
  if(has(/\b(LQ|LINK)\b/))return 'linkQuality';
- if(has(/\bRSSI\b/))return n<0?'rssiDbm':'rssiPercent';
+ if(has(/\bRSSI\b/)||n<=-30&&n>=-130&&Number.isInteger(n))return n<0?'rssiDbm':'rssiPercent';
  if(has(/\b(THR|THROTTLE)\b/))return 'throttlePercent';
  if(has(/\b(SAT|SATS|SATELLITES)\b/))return 'gpsNumSat';
  if(has(/\b(LAT|LATITUDE)\b/))return 'gpsLat';
@@ -80,8 +81,22 @@ const bboxOK=b=>b&&[b.x0,b.y0,b.x1,b.y1].every(Number.isFinite)&&b.x1>b.x0&&b.y1
 export function frameCandidates(data,width,height){
  if(!(width>0&&height>0))return [];
  const words=wordsFromOcr(data).filter(w=>bboxOK(w.bbox)&&Number(w.confidence)>=35).map(w=>({text:autoNorm(w.text),conf:Number(w.confidence),b:w.bbox}));
- const result=[];
+ // Reassemble spaced digital OSD digits before interpreting units.
+ const joined=[];
  for(const w of words){
+  if(!/^[0-9.:+%-]+$/.test(w.text))continue;
+  const h=w.b.y1-w.b.y0;
+  if(words.some(q=>q!==w&&/^[0-9.:+-]+$/.test(q.text)&&q.b.x1<=w.b.x0+2&&w.b.x0-q.b.x1<h*1.6&&Math.abs(q.b.y1-w.b.y1)<h*.45))continue;
+  let end=w,txt=w.text,conf=w.conf;
+  for(let i=0;i<15;i++){
+   const q=words.filter(q=>q!==end&&/^[0-9.:+%-]+$/.test(q.text)&&q.b.x0>=end.b.x1-1&&q.b.x1>end.b.x1&&q.b.x0-end.b.x1<h*1.6&&Math.abs(q.b.y1-w.b.y1)<h*.45).sort((a,b)=>a.b.x0-b.b.x0)[0];
+   if(!q)break;txt+=q.text;conf=Math.min(conf,q.conf);end=q;
+  }
+  if(end!==w)joined.push({text:txt,conf,b:{x0:w.b.x0,y0:w.b.y0,x1:end.b.x1,y1:Math.max(w.b.y1,end.b.y1)}});
+ }
+ const result=[];
+ for(const w of [...joined,...words]){
+  if(!joined.includes(w)&&joined.some(j=>w.b.x0>=j.b.x0&&w.b.x1<=j.b.x1&&Math.abs(w.b.y1-j.b.y1)<(j.b.y1-j.b.y0)*.45))continue;
   const text=w.text.replace(/\s/g,'');
   if(!autoNumber.test(text)&&!/^(ACRO|ANGLE|HORIZON|AIR|RESCUE|FAILSAFE)$/.test(text))continue;
   const b=w.b,h=b.y1-b.y0;
@@ -92,7 +107,7 @@ export function frameCandidates(data,width,height){
   const prev=same.filter(q=>q.b.x1<=b.x0+2&&b.x0-q.b.x1<h*1.15).sort((a,b)=>b.b.x1-a.b.x1)[0];
   const next=same.filter(q=>q.b.x0>=b.x1-2&&q.b.x0-b.x1<h*.9).sort((a,b)=>a.b.x0-b.b.x0)[0];
   const label=prev&&/^(ALT|ALTITUDE|HOME|DIST|DISTANCE|VBAT|BAT|PACK|CELL|VOLT|VOLTS|CURRENT|AMP|AMPS|LQ|LINK|RSSI|THR|THROTTLE|SAT|SATS|SATELLITES|HDG|COURSE|HEADING|LAT|LATITUDE|LON|LONG|LONGITUDE)$/.test(prev.text)?prev.text:'';
-  const unit=next&&/^(V|A|MAH|KPH|MPH|KM\/H|DBM|M|FT|%|°)$/.test(next.text)?next.text:'';
+  const unit=next&&/^(V|A|MAH|KPH|MPH|KM\/H|DBM|MW|M|FT|%|°)$/.test(next.text)?next.text:'';
   const key=guessOsdField(text,[label,unit].join(' '));
   // A fixed-width numeric OSD can grow by a glyph; pad cautiously later.
   result.push({x:b.x0/width,y:b.y0/height,w:(b.x1-b.x0)/width,h:h/height,text,key,conf:w.conf});
