@@ -225,7 +225,7 @@ import {loadBinary, sampleBinary, getBinaryFields, sampleBinaryFields, getBinary
 import {createMovPng,movPngStructure} from '../mov-png.js';
 import {matchDjiMotion} from '../dji-motion-match.js';
 import {matchGoProMotion} from '../gopro-motion-match.js?v=1.0.1';
-import {createDvrReader,fields as dvrFields} from './dvr-reader.js?v=livefast6';
+import {createDvrReader,fields as dvrFields} from './dvr-reader.js?v=altfresh7';
 'use strict';
 const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d');
 let dvrMode=false,dvrReader=null,dvrStaticFrame=false,dvrPreviewClip=false,dvrLivePreview=false;
@@ -380,7 +380,7 @@ function filterTelemetryFields(){
   if(q&&visible)section.open=true;
  }
 }$('telemetrysearch').addEventListener('input',filterTelemetryFields);
-function telemetryAt(t,index){if(binaryMode){const frame=sampleBinaryFields(t);const v=frame?Number(frame[index]):NaN;return Number.isFinite(v)?v:null}const rows=telemetryRows;if(!rows.length)return null;if(dvrMode&&dvrLivePreview){const latest=rows[rows.length-1];if(t>=latest[0]-.15){const v=latest[index+1];return Number.isFinite(v)?v:null;}}let lo=0,hi=rows.length-1;while(lo+1<hi){const mid=(lo+hi)>>1;if(rows[mid][0]<t)lo=mid;else hi=mid}const a=rows[lo],b=rows[hi],v=Number((t<=a[0]?a:t>=b[0]?b:a)[index+1]);if(Number.isFinite(v))return v;
+function telemetryAt(t,index){if(binaryMode){const frame=sampleBinaryFields(t);const v=frame?Number(frame[index]):NaN;return Number.isFinite(v)?v:null}const rows=telemetryRows;if(!rows.length)return null;if(dvrMode&&dvrLivePreview){const latest=rows[rows.length-1];if(telemetryNames[index]==='gpsAltitude'&&t>=latest[0]-.15&&t-latest[0]>.5)return null;if(t>=latest[0]-.15){const v=latest[index+1];return Number.isFinite(v)?v:null;}}let lo=0,hi=rows.length-1;while(lo+1<hi){const mid=(lo+hi)>>1;if(rows[mid][0]<t)lo=mid;else hi=mid}const a=rows[lo],b=rows[hi],v=Number((t<=a[0]?a:t>=b[0]?b:a)[index+1]);if(Number.isFinite(v))return v;
  if(dvrMode){
   const pos=t<=a[0]?lo:t>=b[0]?hi:lo;
   for(let k=pos;k>=0;k--){const q=rows[k][index+1];if(Number.isFinite(q))return q;}
@@ -3828,7 +3828,7 @@ function f16Physical(item,at,factors,smooth=false){
 }
 function f16Instrument(item,at,factors,gpsValid=true){
  if(!item||!gpsValid)return null;
- const v=f16SmoothRead(item,at);if(v===null)return null;
+ const v=dvrMode&&f16Norm(item.name)==='gpsaltitude'?f16Read(item,at):f16SmoothRead(item,at);if(v===null)return null;
  // Respect the existing widget's configured output and takeoff-relative height.
  const parts=telemetryText(item,v),display=Number.parseFloat(parts.value.replace(/,/g,''));
  const unit=item.unit?.value||'raw',out=item.output?.value||'raw';
@@ -5946,7 +5946,7 @@ function requestDvrLiveFrame(video){
   // Explicit seeking clears them, so never paint a previous location's OSD.
   const previous=telemetryRows[telemetryRows.length-1];
   if(previous&&row[0]>=previous[0]){
-   for(let i=1;i<row.length;i++)if(!Number.isFinite(row[i])&&Number.isFinite(previous[i]))row[i]=previous[i];
+   for(let i=1;i<row.length;i++)if(keys[i-1]!=='gpsAltitude'&&!Number.isFinite(row[i])&&Number.isFinite(previous[i]))row[i]=previous[i];
   }
   telemetryRows=telemetryRows.filter(r=>r[0]<row[0]&&r[0]>=row[0]-3);telemetryRows.push(row);if(!playing)update();
  }).catch(e=>{if(epoch===dvrLiveEpoch){dvrLiveError=e.message||String(e);if(!playing)update()}}).finally(()=>{dvrLivePending=false;if(dvrLivePreview&&!playing)requestDvrLiveFrame(video)});
@@ -5967,7 +5967,7 @@ function refreshDvrPreview(){
   const value=telemetryAt(time,item.i);return [item.rename.value||item.name,value===null?'—':telemetryText(item,value).value];
  });
  const packIndex=telemetryNames.indexOf('vbat');const rawPack=packIndex<0?null:telemetryAt(time,packIndex);
- if(packIndex>=0)values.push(['Raw pack · build 6',rawPack===null?'—':String(rawPack)]);
+ if(packIndex>=0)values.push(['Raw pack · build 7',rawPack===null?'—':String(rawPack)]);
  const stamp=JSON.stringify(values);if(stamp!==dvrReadoutStamp){dvrReadoutStamp=stamp;readout.replaceChildren(...values.map(([label,value])=>{
   const div=document.createElement('div');div.style.cssText='display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #314456;padding:5px 0;font-size:12px';const a=document.createElement('span'),b=document.createElement('strong');a.textContent=label;b.textContent=value;div.append(a,b);return div;
  }))}
