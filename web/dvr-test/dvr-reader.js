@@ -463,7 +463,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
     const value=values.get(key);
     if(Number.isFinite(value)){liveHold.set(key,{value,t});return value;}
     const old=liveHold.get(key);
-    return old&&t-old.t<=3?old.value:NaN;
+    return old&&t-old.t<=(key==='gpsAltitude'?.25:3)?old.value:NaN;
    })];
   })().finally(()=>{liveTask=null});
   return liveTask;
