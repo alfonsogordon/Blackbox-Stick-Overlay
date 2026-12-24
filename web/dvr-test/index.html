@@ -225,7 +225,7 @@ import {loadBinary, sampleBinary, getBinaryFields, sampleBinaryFields, getBinary
 import {createMovPng,movPngStructure} from '../mov-png.js';
 import {matchDjiMotion} from '../dji-motion-match.js';
 import {matchGoProMotion} from '../gopro-motion-match.js?v=1.0.1';
-import {createDvrReader,fields as dvrFields} from './dvr-reader.js?v=sampling1';
+import {createDvrReader,fields as dvrFields} from './dvr-reader.js?v=livefirst1';
 'use strict';
 const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d');
 let dvrMode=false,dvrReader=null,dvrStaticFrame=false,dvrPreviewClip=false,dvrLivePreview=false;
@@ -6008,13 +6008,13 @@ function setupDvrSource(){
   $('status').textContent=dvrStaticFrame?'Overlay ready · screenshot · Export transparent PNG.':dvrPreviewClip?'Live preview of the full '+duration.toFixed(1)+'s DVR · press Play. Scan full DVR for video export.':'DVR ready · '+duration.toFixed(2)+'s · '+result.cols.length+' recognised fields · press Play or export.';
   $('dvr-playback-help').textContent=dvrStaticFrame?'Screenshot only — upload a DVR video to play.':dvrPreviewClip?'Play or scrub the entire DVR immediately. OSD is read as you watch; scan full DVR for video export.':'Play or scrub the full DVR timeline.';$('dvr-full-scan-preview').hidden=!dvrPreviewClip;$('dvr-full-scan-preview').disabled=false;
   update();window.refreshElementManager?.();
-  $('dvr-quick-export').textContent=result.staticFrame?'Export transparent PNG':dvrPreviewClip?'Export preview PNG':'Export animated overlay';
+  $('dvr-quick-export').textContent=result.staticFrame?'Export transparent PNG':dvrLivePreview?'Scan DVR for export':dvrPreviewClip?'Export preview PNG':'Export animated overlay';
   $('dvr-quick-export').disabled=false;$('dvr-jump-preview').disabled=false;if(!result.staticFrame)requestAnimationFrame(()=>$('previewframe').scrollIntoView({block:'start',behavior:'smooth'}));
  },()=>{if(dvrMode&&!recording){dvrPreviewSource='';sourceVideo.pause();sourceVideo.removeAttribute('src');sourceVideo.load();previewImageUrl='';dvrStaticFrame=false;dvrPreviewClip=false;dvrLivePreview=false;resetDvrLiveSample();playing=false;duration=0;time=0;$('dvr-playback-help').textContent='Create a playback preview from the DVR first.';$('dvr-full-scan-preview').hidden=true;$('dvr-quick-export').disabled=true;$('dvr-jump-preview').disabled=true;setTelemetry([],[]);$('video').disabled=true;$('png').disabled=true;$('play').disabled=true;$('scrub').disabled=true;$('status').textContent='Detect the OSD and add fields to create an overlay.';update()}},()=>recording);
  const scanStatus=$('dvr-message');
  new MutationObserver(()=>{if(!dvrPreviewClip)return;const scanning=dvrReader.isBusy();$('dvr-full-scan-preview').disabled=scanning;$('play').disabled=scanning;$('scrub').disabled=scanning;if(scanning&&playing){playing=false;sourceVideo.pause();$('play').textContent='▶ Play';}if(scanning)$('dvr-playback-help').textContent=scanStatus.textContent;else{$('dvr-playback-help').textContent=scanStatus.textContent;refreshDvrPreview();}}).observe(scanStatus,{childList:true,characterData:true,subtree:true});
  $('dvr-jump-preview').onclick=()=>{$('previewframe').scrollIntoView({block:'start',behavior:'smooth'})};
- $('dvr-quick-export').onclick=()=>{if(dvrReader.isBusy()||recording)return;(dvrStaticFrame||dvrPreviewClip?$('png'):$('video')).click()};
+ $('dvr-quick-export').onclick=()=>{if(dvrReader.isBusy()||recording)return;if(dvrLivePreview){$('dvr-scan').click();return;}(dvrStaticFrame||dvrPreviewClip?$('png'):$('video')).click()};
  mode.addEventListener('change',()=>{
   if(recording||dvrReader.isBusy()){mode.value=dvrMode?'dvr':'log';return}
   if(mode.value==='log'&&dvrMode){mode.value='log';location.href='../';return}
