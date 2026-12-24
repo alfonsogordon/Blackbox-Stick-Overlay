@@ -1,4 +1,4 @@
-import {grayImage,fitAnalogGrid,readAnalogGrid,analogCandidates,readAnalogNumber} from './analog-osd.js?v=grid4';
+import {grayImage,fitAnalogGrid,readAnalogGrid,analogCandidates,readAnalogNumber,fitDigitalGrid,readDigitalGrid} from './analog-osd.js?v=grid5';
 // DVR-only experimental numeric OSD reader. All video decoding/OCR happens in the browser.
 export const fields={
  vbat:['Pack voltage','V',0,60,1,'v'],vbatCellVoltage:['Cell voltage','V',0,5.5,2,'v'],
@@ -332,6 +332,8 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
    // from an OSD that remains in a fixed position.
    const times=(isStill?[0]:digital?[.08,.22,.38,.54,.70,.86].map(p=>end*p):[start,Math.min(end,start+Math.min(3,end*.3)),Math.max(0,start-Math.min(3,end*.3)),end*.6]).filter((t,i,a)=>a.slice(0,i).every(q=>Math.abs(t-q)>.12));
    const frames=[];
+   let digitalGrid=null;
+   if(digital&&!analogFonts)analogFonts=(await import('./analog-fonts.js?v=grid1')).fonts;
    await w.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:''});
    for(const [i,t] of times.entries()){
     if(cancelled||serial!==session)throw Error('Auto detection cancelled. Existing boxes were preserved.');
@@ -339,6 +341,16 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
     await seek(t);const image=detectionImage();
     const {data}=await w.recognize(image,{}, {blocks:true,text:true});
     frames.push(frameCandidates(data,image.width,image.height,digital));
+    if(digital){
+     const c=document.createElement('canvas');c.width=videoWidth();c.height=videoHeight();const cx=c.getContext('2d');cx.drawImage(source(),0,0);const rgba=cx.getImageData(0,0,c.width,c.height).data;
+     for(let k=0;k<rgba.length;k+=4)rgba[k]=rgba[k+1]=rgba[k+2]=Math.max(rgba[k],rgba[k+1],rgba[k+2]);
+     const im=grayImage(rgba,c.width,c.height);
+     if(!digitalGrid)digitalGrid=fitDigitalGrid(im,analogFonts);
+     if(digitalGrid)for(const b of analogCandidates(readDigitalGrid(im,digitalGrid,analogFonts.default),digitalGrid,im)){
+      if(b.conf<55)continue;
+      frames[frames.length-1].push({...b,analog:false,digital:true});
+     }
+    }
     if(digital){
      // Overlapping tiles cover the entire frame, not a predefined OSD layout.
      for(let row=0;row<3;row++)for(let col=0;col<3;col++){
