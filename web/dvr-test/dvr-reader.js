@@ -135,7 +135,7 @@ export function repairTelemetry(rows,keys,maxGap=3){
   const c=j+1;let prev=-1;
   for(let i=0;i<rows.length;i++){
    if(!Number.isFinite(rows[i][c]))continue;
-   if(prev>=0&&i>prev+1&&rows[i][0]-rows[prev][0]<=maxGap){
+   if(prev>=0&&i>prev+1&&rows[i][0]-rows[prev][0]<= (keys[j]==='gpsAltitude'?10:maxGap)){
     for(let k=prev+1;k<i;k++){
      const a=rows[prev],b=rows[i],u=(rows[k][0]-a[0])/(b[0]-a[0]);
      rows[k][c]=discrete.has(keys[j])?a[c]:a[c]+(b[c]-a[c])*u;
@@ -296,7 +296,23 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
  function analogImage(frame=source()){const c=document.createElement('canvas');c.width=videoWidth();c.height=videoHeight();const cx=c.getContext('2d',{willReadFrequently:true});cx.drawImage(frame,0,0,c.width,c.height);return grayImage(cx.getImageData(0,0,c.width,c.height).data,c.width,c.height)}
  function scaledGrid(im){return {...analogGrid,x:analogGrid.x*im.width/analogGrid.refWidth,dx:analogGrid.dx*im.width/analogGrid.refWidth,y:analogGrid.y*im.height/analogGrid.refHeight,dy:analogGrid.dy*im.height/analogGrid.refHeight};}
  async function read(w,b,im,frame){
-  if(b.analog&&analogGrid&&analogFonts&&im){const result=readAnalogNumber(im,scaledGrid(im),analogFonts[analogGrid.fontName],b);return {...result,value:parseReading(b.key,result.text,result.confidence)};}
+  if(b.analog&&analogGrid&&analogFonts&&im){
+   const grid=scaledGrid(im),font=analogFonts[analogGrid.fontName];
+   const attempt=g=>{const result=readAnalogNumber(im,g,font,b);return {...result,value:parseReading(b.key,result.text,result.confidence)};};
+   const first=attempt(grid);
+   if(Number.isFinite(first.value)||!['gpsAltitude','gpsAltitudeFt'].includes(b.key))return first;
+   // Analogue capture can shift by a fraction of a glyph between frames.
+   const candidates=[];
+   for(const [dx,dy] of [[0,-.06],[0,.06],[-.06,0],[.06,0],[0,-.12],[0,.12],[-.12,0],[.12,0]]){
+    const q=attempt({...grid,x:grid.x+dx*grid.dx,y:grid.y+dy*grid.dy});
+    if(Number.isFinite(q.value))candidates.push(q);
+   }
+   const groups=new Map();
+   for(const q of candidates){const group=groups.get(q.value)||[];group.push(q);groups.set(q.value,group);}
+   const ranked=[...groups.values()].sort((a,b)=>b.length-a.length||Math.max(...b.map(q=>q.confidence))-Math.max(...a.map(q=>q.confidence)));
+   if(ranked[0]?.length>=2&&(!ranked[1]||ranked[0].length>ranked[1].length))return ranked[0].sort((a,b)=>b.confidence-a.confidence)[0];
+   return first;
+  }
   const whitelist=b.key==='dvrFlightMode'?'ABCDEFGHIJKLMNOPQRSTUVWXYZ':b.key==='dvrTimer'?'0123456789:':'0123456789.-+:';
   await w.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:whitelist});
   const {data}=await w.recognize(crop(b,frame));const value=parseReading(b.key,data.text,data.confidence);
@@ -364,7 +380,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
     const value=values.get(key);
     if(Number.isFinite(value)){liveHold.set(key,{value,t});return value;}
     const old=liveHold.get(key);
-    return old&&t-old.t<=3?old.value:NaN;
+    return old&&t-old.t<=(key==='gpsAltitude'?10:3)?old.value:NaN;
    })];
   })().finally(()=>{liveTask=null});
   return liveTask;
