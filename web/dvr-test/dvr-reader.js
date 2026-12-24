@@ -83,7 +83,13 @@ export function frameCandidates(data,width,height,digital=false){
  const words=wordsFromOcr(data).filter(w=>bboxOK(w.bbox)&&Number(w.confidence)>=35).map(w=>({text:autoNorm(w.text),conf:Number(w.confidence),b:w.bbox}));
  const result=[];
  for(const w of words){
-  const text=w.text.replace(/\s/g,'');
+  let text=w.text.replace(/\s/g,'');
+  // Custom battery icons may be recognised as arbitrary leading letters.
+  // Strip them only for an explicitly suffixed, plausible cell voltage.
+  if(digital&&w.b.x0/width<.25&&w.b.y0/height<.30){
+   const m=text.match(/^[^0-9]*([234]\.\d{2}V)$/);
+   if(m&&parseFloat(m[1])>=2.5&&parseFloat(m[1])<=4.5)text=m[1];
+  }
   if(!autoNumber.test(text)&&!/^(ACRO|ANGLE|HORIZON|AIR|RESCUE|FAILSAFE)$/.test(text))continue;
   const b=w.b,h=b.y1-b.y0;
   if(h<height*.007||h>height*.12||b.x1-b.x0>width*.30||w.conf<45)continue;
@@ -324,7 +330,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
    const w=await getWorker(),end=isStill?0:Math.max(0,v.duration-.02);
    // Seek away from the chosen frame to distinguish motion in the scenery
    // from an OSD that remains in a fixed position.
-   const times=(isStill?[0]:[start,Math.min(end,start+Math.min(3,end*.3)),Math.max(0,start-Math.min(3,end*.3)),end*.6]).filter((t,i,a)=>a.slice(0,i).every(q=>Math.abs(t-q)>.12)).slice(0,3);
+   const times=(isStill?[0]:digital?[.08,.22,.38,.54,.70,.86].map(p=>end*p):[start,Math.min(end,start+Math.min(3,end*.3)),Math.max(0,start-Math.min(3,end*.3)),end*.6]).filter((t,i,a)=>a.slice(0,i).every(q=>Math.abs(t-q)>.12));
    const frames=[];
    await w.setParameters({tessedit_pageseg_mode:'11',tessedit_char_whitelist:''});
    for(const [i,t] of times.entries()){
