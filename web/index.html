@@ -225,7 +225,7 @@ import {loadBinary, sampleBinary, getBinaryFields, sampleBinaryFields, getBinary
 import {createMovPng,movPngStructure} from './mov-png.js';
 import {matchDjiMotion} from './dji-motion-match.js';
 import {matchGoProMotion} from './gopro-motion-match.js?v=1.0.1';
-import {createDvrReader,fields as dvrFields} from './dvr-reader.js?v=overlay2';
+import {createDvrReader,fields as dvrFields} from './dvr-reader.js?v=overlay3';
 'use strict';
 const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d');
 let dvrMode=false,dvrReader=null,dvrStaticFrame=false;
@@ -956,7 +956,7 @@ function drawTelemetry(t,w,h,curvePass=null){if(!telemetryRows.length&&!binaryMo
  const find=(...keys)=>{for(const key of keys){const i=names.indexOf(key);if(i>=0)return telemetryAt(clamp(t-(+$('lead').value||0),0,duration),i)}return null};
  const headingRadians=find('heading2');
  const yawDecidegrees=find('attitudeyaw','yawangle');
- const yawDegrees=Number.isFinite(headingRadians)?headingRadians*180/Math.PI:Number.isFinite(yawDecidegrees)?yawDecidegrees*.1:null;
+ const yawDegrees=dvrMode?0:Number.isFinite(headingRadians)?headingRadians*180/Math.PI:Number.isFinite(yawDecidegrees)?yawDecidegrees*.1:null;
  const azimuthDegrees=item.unit.value==='decidegrees'?v*.1:item.unit.value==='radians'?v*180/Math.PI:v;
  const distance=find('homedistance','distancehome','disttohome','homedist');
  const sats=find('gpsnumsat','gpssatellites');
@@ -1964,7 +1964,7 @@ function refreshTimelineArmMarkers(){
   status.textContent=exact?'⚑ ARMED  ·  ⚐ DISARMED  — recorded events (click flag to seek)':'⚑ LOG START — exact arming moment not recorded (click flag to seek)';
  }
 }
-function update(){updateSyncLeadTiming();if($('djisynctest')?.open)renderDjiSync();time=clamp(time,0,totalTime());updateTimingInfo();refreshTimelineArmMarkers();draw(time);updatePreviewGuides();refreshHudMotionStatus()}
+function update(){updateSyncLeadTiming();if($('djisynctest')?.open)renderDjiSync();time=clamp(time,0,totalTime());updateTimingInfo();refreshTimelineArmMarkers();draw(time);updatePreviewGuides();refreshHudMotionStatus();if(dvrMode)refreshDvrPreview()}
 // Preview imported flights after the lead-in and fade-in, so a paused log
 // never looks empty at timestamp zero. Exports still begin at zero with fades.
 function initialLogPreviewTime(){
@@ -1977,7 +1977,7 @@ function openFlight(number){clearCameraAutoSync();clearGoProSync();djiVideoInfo=
 $('file').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;demoMode=false;$('demo').disabled=true;$('demo').textContent='▶ Preview demo (no log)';telemetryRows=[];telemetryNames=[];telemetryWidgets=[];$('telemetryfields').textContent='Reading fields from '+file.name+'...';try{const raw=await file.arrayBuffer();const header=new TextDecoder('latin1').decode(raw.slice(0,256));const blackboxSignature=header.includes('H Product:Blackbox flight data recorder')||header.startsWith('H Product:');binaryMode=/\.(bbl|bfl)$/i.test(file.name)||blackboxSignature;binaryBuffer=null;flightCount=0;$('flightwrap').style.display='none';if(binaryMode){telemetryRows=[];telemetryWidgets=[];binaryBuffer=raw;const info=loadBinary(binaryBuffer,1);flightCount=info.count;const select=$('flight');select.replaceChildren();for(let n=1;n<=flightCount;n++){const option=document.createElement('option');option.value=String(n);option.textContent='Flight '+n;select.append(option)}select.value='1';$('flightwrap').style.display='block';openFlight(1)}else{if(!/\.csv$/i.test(file.name))throw Error('Unrecognized log format: '+file.name+' (header: '+JSON.stringify(header.slice(0,48))+')');{const csv=await file.text();const head=csv.replace(/^\uFEFF/,'').split(/\r?\n/)[0].toLowerCase();if(head.includes('date,')&&head.includes('time,')&&/\b(rud|ail|ele|thr)\b/.test(head))samples=parseEdgeCSV(csv);else{samples=parseCSV(csv);const lines=csv.replace(/^\uFEFF/,'').trim().split(/\r?\n/);const cols=lines[0].split(',').map(x=>x.trim().replace(/^"|"$/g,''));{const timeCol=cols.findIndex(c=>/^(time|time\(us\)|time_us|timestamp)$/i.test(c));const valid=lines.slice(1).map(line=>line.split(',')).filter(row=>{if(timeCol<0)return false;const n=Number(row[timeCol]);return Number.isFinite(n)&&row.length>=cols.length});const first=Number(valid[0]?.[timeCol]||0);const span=Number(valid.at(-1)?.[timeCol]||0)-first;const factor=span>10000?1e-6:1;setTelemetry(cols,valid.map(row=>[(Number(row[timeCol])-first)*factor,...row]));}}}duration=samples.at(-1)[0];time=initialLogPreviewTime();playing=false;$('play').textContent='▶ Play';$('video').disabled=false;$('status').textContent='Loaded '+samples.length.toLocaleString()+' samples · '+duration.toFixed(1)+'s';update()}if(duration>3600)throw Error('Flight exceeds one hour')}catch(err){$('demo').disabled=false;samples=[];binaryMode=false;binaryBuffer=null;flightCount=0;duration=0;telemetryRows=[];telemetryNames=[];telemetryWidgets=[];$('telemetryfields').textContent='No telemetry loaded — import failed. Check the error above.';$('flightwrap').style.display='none';$('video').disabled=true;$('status').textContent='Error opening '+file.name+': '+err.message;update()}});
 $('flight').addEventListener('change',()=>{if(!binaryBuffer)return;try{openFlight(Number($('flight').value))}catch(err){$('video').disabled=true;$('status').textContent='Unable to open selected flight: '+err.message}});
 $('demo').onclick=()=>{if($('demo').disabled)return;if(demoMode){playing=false;$('play').textContent='▶ Play';$('status').textContent='Demo paused';update()}else{startDefaultDemo()}};
-$('play').onclick=()=>{playing=!playing;if(time>=totalTime())time=0;$('play').textContent=playing?'❚❚ Pause':'▶ Play';last=performance.now()};
+$('play').onclick=()=>{playing=!playing;if(time>=totalTime())time=0;$('play').textContent=playing?'❚❚ Pause':'▶ Play';last=performance.now();if(dvrMode)refreshDvrPreview()};
 $('scrub').oninput=e=>{time=+e.target.value/1000*totalTime();update()};
 $('canvasformat').addEventListener('change',configureCanvas);for(let i=0;i<2;i++){const id=i===0?'left':'right';$(id+'stickshow').addEventListener('change',()=>{stickLayout[i].visible=$(id+'stickshow').checked;update()});$(id+'stickscale').addEventListener('input',()=>{setStickSize(i,Number($(id+'stickscale').value)/100);update()})}$('linksticksizes').addEventListener('change',()=>{if($('linksticksizes').checked)setStickSize(0,stickLayout[0].pointerScale??1);update()});for(const id of ['reverseyaw','reversethrottle','reverseroll','reversepitch','exportsticks','size','fps','lead','tail','opacity','trailcolor','trailopacity','fadein','fadeout','leftcolor','rightcolor','stickbg','stickbgopacity','pointershape','pointersize','trailstyle','traillength','trailsampling','trailwidth','outlinecolor','outlineopacity','outlinewidth','outlineshape','crosscolor','crossopacity','crossstyle','crosswidth','videoformat','bgcolor'])$(id).addEventListener('input',update);
 function updateBfPreset(){
@@ -5758,7 +5758,7 @@ $('resettheme').addEventListener('click',()=>{
 // Refresh the canvas after colour controls and linked telemetry have been synchronised.
 $('betatheme').addEventListener('change',()=>{syncThemeElementControls();update()});
 syncThemeElementControls();
-$('previewphoto').onerror=()=>{$('status').textContent='Preview image could not load. Use Upload screenshot to choose another image.';};
+$('previewphoto').onerror=()=>{if(dvrMode)return;$('status').textContent='Preview image could not load. Use Upload screenshot to choose another image.';};
 $('previewphoto').onload=()=>{syncPreviewPhoto();};
 $('previewphoto').src=defaultPreviewImage;
 syncPreviewPhoto();
@@ -5922,15 +5922,40 @@ function setupWorkflowLayout(){
  refresh();
 }
 
-function tick(now){if(playing&&!recording){time+=Math.min(.1,(now-last)/1000);if(time>=totalTime()){if(demoMode){time=0;last=now}else{time=totalTime();playing=false;$('play').textContent='▶ Play'}}update()}last=now;requestAnimationFrame(tick)}requestAnimationFrame(tick);applyBetaTheme();startDefaultDemo();syncPreviewPhoto();document.querySelectorAll('details').forEach(panel=>{panel.open=false});setupWorkflowLayout();setupDvrSource();updateTimingInfo();draw(0);
+function tick(now){if(playing&&!recording){time+=Math.min(.1,(now-last)/1000);if(time>=totalTime()){if(demoMode){time=0;last=now}else{time=totalTime();playing=false;$('play').textContent='▶ Play'}}update()}last=now;requestAnimationFrame(tick)}requestAnimationFrame(tick);applyBetaTheme();startDefaultDemo();syncPreviewPhoto();document.querySelectorAll('details').forEach(panel=>{panel.open=false});setupWorkflowLayout();let dvrPreviewSource='',dvrPreviewTime=0,dvrReadoutStamp='';
+setupDvrSource();updateTimingInfo();draw(0);
 
 
+function refreshDvrPreview(){
+ const video=$('dvr-preview-video'),readout=$('dvr-readout'),caption=$('dvr-readout-caption');
+ if(!video||!readout)return;
+ const show=!!dvrPreviewSource&&$('dvr-source-background').checked;
+ video.style.display=show?'block':'none';
+ $('previewphoto').style.display=!show&&$('dvr-source-background').checked&&previewImageUrl&&!dvrPreviewSource?'block':'none';
+ if(show&&video.readyState>=1){
+  const t=dvrStaticFrame?dvrPreviewTime:Math.min(video.duration||0,time);
+  if(Number.isFinite(t)&&Math.abs(video.currentTime-t)>(playing?.35:.04))video.currentTime=t;
+  if(playing&&!dvrStaticFrame&&!recording){if(video.paused)video.play().catch(()=>{})}else if(!video.paused)video.pause();
+ }else if(!video.paused)video.pause();
+ const values=telemetryWidgets.filter(item=>!item.cellVoltage).map(item=>{
+  const value=telemetryAt(time,item.i);return [item.rename.value||item.name,value===null?'—':telemetryText(item,value).value];
+ });
+ const stamp=JSON.stringify(values);if(stamp!==dvrReadoutStamp){dvrReadoutStamp=stamp;readout.replaceChildren(...values.map(([label,value])=>{
+  const div=document.createElement('div');div.style.cssText='display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #314456;padding:5px 0;font-size:12px';const a=document.createElement('span'),b=document.createElement('strong');a.textContent=label;b.textContent=value;div.append(a,b);return div;
+ }))}
+ caption.textContent=values.length?(dvrStaticFrame?'Recognised values · selected frame':'Recognised values · '+formatExportTime(time)):'Detect OSD and create an overlay to see its values here.';
+}
 function setupDvrSource(){
  const mode=$('source-mode');
+ const sourceVideo=document.createElement('video');sourceVideo.id='dvr-preview-video';sourceVideo.muted=true;sourceVideo.playsInline=true;sourceVideo.preload='auto';sourceVideo.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;display:none;z-index:0';$('previewframe').prepend(sourceVideo);
+ const quick=document.createElement('div');quick.id='dvr-preview-tools';quick.hidden=true;quick.style.cssText='margin-top:10px;padding:10px;border:1px solid #48647b;border-radius:8px';
+ quick.innerHTML='<label style="display:flex;align-items:center;gap:8px"><input id="dvr-source-background" type="checkbox" style="width:auto"> Show original DVR behind overlay (preview only)</label><div id="dvr-readout-caption" class="small" style="margin:8px 0"></div><div id="dvr-readout" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0 12px"></div>';
+ $('previewframe').after(quick);$('dvr-source-background').onchange=refreshDvrPreview;sourceVideo.onloadedmetadata=refreshDvrPreview;
  dvrReader=createDvrReader($('dvrreader'),result=>{
   if(!dvrMode||recording)return;
   const hadData=telemetryRows.length>0,saved=hadData?captureUserPreset().widgets:[];
-  dvrStaticFrame=!!result.staticFrame;
+  dvrStaticFrame=!!result.staticFrame;dvrPreviewTime=result.sourceTime||0;
+  if(result.videoUrl&&dvrPreviewSource!==result.videoUrl){dvrPreviewSource=result.videoUrl;sourceVideo.src=dvrPreviewSource;}else if(!result.videoUrl){dvrPreviewSource='';sourceVideo.removeAttribute('src');sourceVideo.load();}
   playing=false;demoMode=false;binaryMode=false;binaryBuffer=null;samples=[];duration=result.duration;time=0;
   $('play').textContent='▶ Play';$('play').disabled=dvrStaticFrame;$('scrub').disabled=dvrStaticFrame;
   if(!hadData){const a=result.aspect||16/9;$('canvasformat').value=a<.67?'9:16':a<.9?'3:4':a<1.46?'4:3':'16:9';configureCanvas();$('betapreset').value='classic';$('previewvisible').checked=false;}
@@ -5951,17 +5976,21 @@ function setupDvrSource(){
    const previous=saved.find(p=>p.name===item.name&&!matched.has(p));if(previous){matched.add(previous);item.x=previous.x;item.y=previous.y;item.alignRight=previous.alignRight;item.centeredArrow=previous.centeredArrow;item.check.checked=previous.enabled;for(const [k,val] of Object.entries(previous.controls||{})){if(!item[k])continue;if(item[k].type==='checkbox')item[k].checked=!!val;else item[k].value=val;}item.userLabelColour=previous.userLabelColour;item.userValueColour=previous.userValueColour;item.userCellColour=previous.userCellColour;}
   }
   stickLayout.forEach(st=>st.visible=false);syncStickControls();
-  $('quadshow').checked=false;$('flighttimershow').checked=false;
+  if($('quadshow'))$('quadshow').checked=false;if($('flighttimershow'))$('flighttimershow').checked=false;
   $('hudmotion').checked=false;$('hudmotionsource').value='off';
   $('video').disabled=dvrStaticFrame;$('video').textContent=dvrStaticFrame?'Video requires full DVR scan':'Export animated overlay';$('png').disabled=false;syncExportRangeControls();if(!hadData)resetExportFilename();else exportFilenamePreview();
   $('status').textContent=dvrStaticFrame?'Overlay ready · '+result.cols.length+' recognised fields · choose your theme and Export transparent PNG.':'DVR ready · '+duration.toFixed(2)+'s · '+result.cols.length+' recognised fields · Export animated overlay.';
   update();window.refreshElementManager?.();
- },()=>{if(dvrMode&&!recording){dvrStaticFrame=false;playing=false;duration=0;time=0;setTelemetry([],[]);$('video').disabled=true;$('png').disabled=true;$('play').disabled=true;$('scrub').disabled=true;$('status').textContent='Detect the OSD and add fields to create an overlay.';update()}},()=>recording);
+  if(!result.staticFrame||result.fromScreenshot)$('dvr-quick-export').textContent=result.staticFrame?'Export transparent PNG':'Export animated overlay';else $('dvr-quick-export').textContent='Export preview PNG';
+  $('dvr-quick-export').disabled=false;$('dvr-jump-preview').disabled=false;
+ },()=>{if(dvrMode&&!recording){dvrPreviewSource='';sourceVideo.pause();sourceVideo.removeAttribute('src');sourceVideo.load();previewImageUrl='';dvrStaticFrame=false;playing=false;duration=0;time=0;$('dvr-quick-export').disabled=true;$('dvr-jump-preview').disabled=true;setTelemetry([],[]);$('video').disabled=true;$('png').disabled=true;$('play').disabled=true;$('scrub').disabled=true;$('status').textContent='Detect the OSD and add fields to create an overlay.';update()}},()=>recording);
+ $('dvr-jump-preview').onclick=()=>{$('preview-dock').scrollIntoView({block:'start',behavior:'smooth'})};
+ $('dvr-quick-export').onclick=()=>{if(dvrReader.isBusy()||recording)return;(dvrStaticFrame?$('png'):$('video')).click()};
  mode.addEventListener('change',()=>{
   if(recording||dvrReader.isBusy()){mode.value=dvrMode?'dvr':'log';return}
   if(mode.value==='log'&&dvrMode){mode.value='log';location.reload();return}
   if(mode.value!=='dvr')return;
-  dvrMode=true;document.body.classList.add('dvr-only-mode');playing=false;demoMode=false;binaryMode=false;binaryBuffer=null;samples=[];duration=0;time=0;
+  dvrMode=true;previewImageUrl='';$('previewphoto').removeAttribute('src');quick.hidden=false;document.body.classList.add('dvr-only-mode');playing=false;demoMode=false;binaryMode=false;binaryBuffer=null;samples=[];duration=0;time=0;
   clearCameraAutoSync();clearGoProSync();$('djiautoexport').checked=false;
   $('file').value='';$('flightwrap').style.display='none';
   for(const id of ['file','log-source-label','log-source-hint','cameraautosync','demo'])$(id).style.display='none';
@@ -5975,7 +6004,7 @@ function setupDvrSource(){
   $('exportsticks').value='both';syncExportSticksVisibility();
   setTelemetry([],[]);$('telemetryfields').textContent='Detect OSD and add fields to build your overlay.';
   stickLayout.forEach(st=>st.visible=false);syncStickControls();
-  $('quadshow').checked=false;$('flighttimershow').checked=false;
+  if($('quadshow'))$('quadshow').checked=false;if($('flighttimershow'))$('flighttimershow').checked=false;
   $('hudmotion').checked=false;$('hudmotionsource').value='off';
   $('status').textContent='DVR Only · choose footage and capture OSD regions.';
   syncExportRangeControls();update();
@@ -5985,7 +6014,7 @@ function setupDvrSource(){
   node.addEventListener('change',()=>{if(dvrMode){node.checked=false;stickLayout.forEach(st=>st.visible=false);syncStickControls();update()}});
  }
  $('canvasformat').addEventListener('change',()=>{if(dvrMode&&$('canvasformat').value==='sticks'){$('canvasformat').value='16:9';configureCanvas()}});
- $('betapreset').addEventListener('change',()=>{if(dvrMode){stickLayout.forEach(st=>st.visible=false);syncStickControls();$('quadshow').checked=false;$('flighttimershow').checked=false;update()}});
+ $('betapreset').addEventListener('change',()=>{if(dvrMode){stickLayout.forEach(st=>st.visible=false);syncStickControls();if($('quadshow'))$('quadshow').checked=false;if($('flighttimershow'))$('flighttimershow').checked=false;update()}});
 }
 
 // First-time tour remains independent of flight data, rendering and exports.
