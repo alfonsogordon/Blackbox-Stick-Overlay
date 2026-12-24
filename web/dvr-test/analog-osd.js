@@ -193,6 +193,7 @@ export function readAnalogNumber(image,grid,font,region){
   }
   candidates.sort((a,b)=>b.rank-a.rank);
   if(candidates[0]?.confidence>=55)return candidates[0];
+  return {text:'',confidence:0};
  }
 
  for(let c=region.scanStart??region.gridStart;c<(region.scanEnd??region.gridEnd);c++){
