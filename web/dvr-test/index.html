@@ -225,7 +225,7 @@ import {loadBinary, sampleBinary, getBinaryFields, sampleBinaryFields, getBinary
 import {createMovPng,movPngStructure} from '../mov-png.js';
 import {matchDjiMotion} from '../dji-motion-match.js';
 import {matchGoProMotion} from '../gopro-motion-match.js?v=1.0.1';
-import {createDvrReader,fields as dvrFields} from './dvr-reader.js?v=packdiag5';
+import {createDvrReader,fields as dvrFields} from './dvr-reader.js?v=livefast6';
 'use strict';
 const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d');
 let dvrMode=false,dvrReader=null,dvrStaticFrame=false,dvrPreviewClip=false,dvrLivePreview=false;
@@ -380,7 +380,7 @@ function filterTelemetryFields(){
   if(q&&visible)section.open=true;
  }
 }$('telemetrysearch').addEventListener('input',filterTelemetryFields);
-function telemetryAt(t,index){if(binaryMode){const frame=sampleBinaryFields(t);const v=frame?Number(frame[index]):NaN;return Number.isFinite(v)?v:null}const rows=telemetryRows;if(!rows.length)return null;let lo=0,hi=rows.length-1;while(lo+1<hi){const mid=(lo+hi)>>1;if(rows[mid][0]<t)lo=mid;else hi=mid}const a=rows[lo],b=rows[hi],v=Number((t<=a[0]?a:t>=b[0]?b:a)[index+1]);if(Number.isFinite(v))return v;
+function telemetryAt(t,index){if(binaryMode){const frame=sampleBinaryFields(t);const v=frame?Number(frame[index]):NaN;return Number.isFinite(v)?v:null}const rows=telemetryRows;if(!rows.length)return null;if(dvrMode&&dvrLivePreview){const latest=rows[rows.length-1];if(t>=latest[0]-.15){const v=latest[index+1];return Number.isFinite(v)?v:null;}}let lo=0,hi=rows.length-1;while(lo+1<hi){const mid=(lo+hi)>>1;if(rows[mid][0]<t)lo=mid;else hi=mid}const a=rows[lo],b=rows[hi],v=Number((t<=a[0]?a:t>=b[0]?b:a)[index+1]);if(Number.isFinite(v))return v;
  if(dvrMode){
   const pos=t<=a[0]?lo:t>=b[0]?hi:lo;
   for(let k=pos;k>=0;k--){const q=rows[k][index+1];if(Number.isFinite(q))return q;}
@@ -3774,6 +3774,7 @@ function f16Taps(at){
 }
 function f16Smooth(read,at,circular=false){
  const current=read(at);if(!Number.isFinite(current))return null;
+ if(dvrMode&&dvrLivePreview)return current;
  let sum=0,weights=0,x=0,y=0;
  for(const [tm,w] of f16Taps(at)){const v=read(tm);if(!Number.isFinite(v))continue;sum+=v*w;weights+=w;if(circular){x+=Math.cos(v)*w;y+=Math.sin(v)*w}}
  return circular?(Math.hypot(x,y)>.001?Math.atan2(y,x):current):weights?sum/weights:current;
@@ -5966,7 +5967,7 @@ function refreshDvrPreview(){
   const value=telemetryAt(time,item.i);return [item.rename.value||item.name,value===null?'—':telemetryText(item,value).value];
  });
  const packIndex=telemetryNames.indexOf('vbat');const rawPack=packIndex<0?null:telemetryAt(time,packIndex);
- if(packIndex>=0)values.push(['Raw pack · build 5',rawPack===null?'—':String(rawPack)]);
+ if(packIndex>=0)values.push(['Raw pack · build 6',rawPack===null?'—':String(rawPack)]);
  const stamp=JSON.stringify(values);if(stamp!==dvrReadoutStamp){dvrReadoutStamp=stamp;readout.replaceChildren(...values.map(([label,value])=>{
   const div=document.createElement('div');div.style.cssText='display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #314456;padding:5px 0;font-size:12px';const a=document.createElement('span'),b=document.createElement('strong');a.textContent=label;b.textContent=value;div.append(a,b);return div;
  }))}
