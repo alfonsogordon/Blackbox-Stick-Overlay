@@ -225,7 +225,7 @@ import {loadBinary, sampleBinary, getBinaryFields, sampleBinaryFields, getBinary
 import {createMovPng,movPngStructure} from '../mov-png.js';
 import {matchDjiMotion} from '../dji-motion-match.js';
 import {matchGoProMotion} from '../gopro-motion-match.js?v=1.0.1';
-import {createDvrReader,fields as dvrFields} from './dvr-reader.js?v=packvolts4';
+import {createDvrReader,fields as dvrFields} from './dvr-reader.js?v=packdiag5';
 'use strict';
 const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d');
 let dvrMode=false,dvrReader=null,dvrStaticFrame=false,dvrPreviewClip=false,dvrLivePreview=false;
@@ -425,6 +425,7 @@ function readableFlightModes(raw){
  return mode;
 }
 function telemetryText(item,v){const label=item.showLabel.checked?item.rename.value.trim():'';
+ if(dvrMode&&!item.cellVoltage&&/^(vbat|vbatlatest|batteryvoltage|vbatcellvoltage)$/i.test(item.name))return {label:label?label+': ':'',value:Number.isFinite(v)?v.toFixed(/cell/i.test(item.name)?2:1)+' V':'—'};
  if(dvrMode&&item.name==='dvrTimer')return {label:label?label+': ':'',value:Math.floor(v/60)+':'+String(Math.floor(v%60)).padStart(2,'0')};
  if(dvrMode&&item.name==='dvrFlightMode')return {label:label?label+': ':'',value:['ACRO','ANGLE','HORIZON','AIR','RESCUE','FAILSAFE'][v]||'—'};
  if(dvrMode&&item.name==='rssiPercent')return {label:label?label+': ':'',value:v.toFixed(0)+'%'};
@@ -5964,6 +5965,8 @@ function refreshDvrPreview(){
  const values=telemetryWidgets.filter(item=>!item.cellVoltage).map(item=>{
   const value=telemetryAt(time,item.i);return [item.rename.value||item.name,value===null?'—':telemetryText(item,value).value];
  });
+ const packIndex=telemetryNames.indexOf('vbat');const rawPack=packIndex<0?null:telemetryAt(time,packIndex);
+ if(packIndex>=0)values.push(['Raw pack · build 5',rawPack===null?'—':String(rawPack)]);
  const stamp=JSON.stringify(values);if(stamp!==dvrReadoutStamp){dvrReadoutStamp=stamp;readout.replaceChildren(...values.map(([label,value])=>{
   const div=document.createElement('div');div.style.cssText='display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #314456;padding:5px 0;font-size:12px';const a=document.createElement('span'),b=document.createElement('strong');a.textContent=label;b.textContent=value;div.append(a,b);return div;
  }))}
