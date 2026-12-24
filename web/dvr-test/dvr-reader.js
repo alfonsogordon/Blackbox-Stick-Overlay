@@ -283,7 +283,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
    seen.add(canonicalKey(b.key));boxes.push({...b});
   }
   suggestions=suggestions.filter(b=>!b.key);showSuggestions();list();render();
-  if(boxes.length)await run(false);
+  if(boxes.length)await run(true);
  }
  async function autoDetect(whole=false){
   if(busy||isExporting()||!validFrame())return;
@@ -304,7 +304,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
        analogGrid={...grid,refWidth:im.width,refHeight:im.height};
        if(whole&&!isStill){
         const groups=new Map();
-        const n=Math.min(12,Math.max(4,Math.ceil(v.duration/10)));
+        const n=4;
         for(let i=0;i<n;i++){
          if(cancelled||session!==serial)return;
          await seek((v.duration-.02)*(i+.37)/n);
@@ -330,7 +330,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
    const w=await getWorker(),end=isStill?0:Math.max(0,v.duration-.02);
    // Seek away from the chosen frame to distinguish motion in the scenery
    // from an OSD that remains in a fixed position.
-   const times=(isStill?[0]:digital?[.08,.22,.38,.54,.70,.86].map(p=>end*p):[start,Math.min(end,start+Math.min(3,end*.3)),Math.max(0,start-Math.min(3,end*.3)),end*.6]).filter((t,i,a)=>a.slice(0,i).every(q=>Math.abs(t-q)>.12));
+   const times=(isStill?[0]:digital?[.08,.38,.70].map(p=>end*p):[start,Math.min(end,start+Math.min(3,end*.3)),Math.max(0,start-Math.min(3,end*.3)),end*.6]).filter((t,i,a)=>a.slice(0,i).every(q=>Math.abs(t-q)>.12));
    const frames=[];
    let digitalGrid=null;
    if(digital&&!analogFonts)analogFonts=(await import('./analog-fonts.js?v=grid1')).fonts;
@@ -463,5 +463,5 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
   })().finally(()=>{liveTask=null});
   return liveTask;
  }
- return {isBusy:()=>busy,sampleLive,liveRate:()=>Number($('dvr-rate').value)||2};
+ return {isBusy:()=>busy,sampleLive,liveRate:()=>Math.max(1,Number($('dvr-rate').value)||1)};
 }
