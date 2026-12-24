@@ -78,7 +78,7 @@ function wordsFromOcr(data){
  return (data?.blocks||[]).flatMap(b=>(b.paragraphs||[]).flatMap(p=>(p.lines||[]).flatMap(l=>l.words||[])));
 }
 const bboxOK=b=>b&&[b.x0,b.y0,b.x1,b.y1].every(Number.isFinite)&&b.x1>b.x0&&b.y1>b.y0;
-export function frameCandidates(data,width,height){
+export function frameCandidates(data,width,height,digital=false){
  if(!(width>0&&height>0))return [];
  const words=wordsFromOcr(data).filter(w=>bboxOK(w.bbox)&&Number(w.confidence)>=35).map(w=>({text:autoNorm(w.text),conf:Number(w.confidence),b:w.bbox}));
  const result=[];
@@ -97,6 +97,9 @@ export function frameCandidates(data,width,height){
   let key=guessOsdField(text,[label,unit].join(' '));
   if(/^[\d.]+MBPS$/.test(text)||next?.text==='MBPS')key='djiBitrate';
   if(prev&&/^(GOGGLES|GOGGLE)$/.test(prev.text)&&/^[\d.]+%$/.test(text))key='djiGogglesBattery';
+  // Native DJI labels are stronger evidence than screen position alone.
+  if(digital&&prev&&/^(AIRCRAFT|DRONE|UAV)$/.test(prev.text)&&(/V$/.test(text)||next?.text==='V'))key='djiAircraftVoltage';
+  if(digital&&prev&&/^(REC|RECORDING)$/.test(prev.text)&&/^\d{1,3}:[0-5]\d$/.test(text))key='djiTimer';
   // A fixed-width numeric OSD can grow by a glyph; pad cautiously later.
   result.push({x:b.x0/width,y:b.y0/height,w:(b.x1-b.x0)/width,h:h/height,text,key,conf:w.conf});
  }
@@ -275,9 +278,11 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
   if(busy||isExporting()||!validFrame())return;
   busy=true;cancelled=false;controls();$('dvr-progress').value=0;
   const start=isStill?0:v.currentTime,session=serial;
+  let gridSuggestions=[];
+  const digital=$('dvr-engine').value==='dji'||($('dvr-engine').value==='auto'&&videoWidth()/videoHeight()>1.5);
   try{
    if(liveTask)await liveTask.catch(()=>{});
-   if(!['ocr','dji'].includes($('dvr-engine').value)){
+   if($('dvr-engine').value!=='ocr'){
     try{
      status.textContent='Matching Betaflight analogue OSD grid…';
      await new Promise(resolve=>setTimeout(resolve,0));
@@ -305,7 +310,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
         for(const a of ranked){const key=canonicalKey(a[0].key);if(used.has(key))continue;used.add(key);a.sort((x,y)=>y.conf-x.conf);found.push({...a[0],hits:a.length});}
        }
        suggestions=found;showSuggestions();$('dvr-progress').value=1;
-       status.textContent='Analogue grid detected · '+grid.rows+' rows · '+grid.fontName+' font · '+found.filter(b=>b.key).length+' suggested fields. Review their values before adding.';return;
+       status.textContent='Analogue grid detected · '+grid.rows+' rows · '+grid.fontName+' font · '+found.filter(b=>b.key).length+' suggested fields. Review their values before adding.';if(!digital)return;gridSuggestions=found;
       }
      }
      if($('dvr-engine').value==='analog')throw Error('No reliable analogue grid found. Try a clear frame or generic OCR.');
@@ -322,11 +327,12 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
     status.textContent='Detecting OSD · frame '+(i+1)+' of '+times.length+'…';
     await seek(t);const image=detectionImage();
     const {data}=await w.recognize(image,{}, {blocks:true,text:true});
-    frames.push(frameCandidates(data,image.width,image.height));
+    frames.push(frameCandidates(data,image.width,image.height,digital));
     $('dvr-progress').value=(i+1)/times.length;
    }
    if(cancelled)throw Error('Auto detection cancelled. Existing boxes were preserved.');
    suggestions=mergeCandidates(frames);
+   if(gridSuggestions.length){const known=new Set(gridSuggestions.map(b=>canonicalKey(b.key)));suggestions=[...gridSuggestions,...suggestions.filter(b=>b.key?.startsWith('dji')&&!known.has(b.key))];}
    showSuggestions();
    status.textContent=suggestions.length?'Detected '+suggestions.length+' possible OSD regions. Review the yellow boxes and choose their fields.':'No consistent OSD text found. Try a clearer flying frame, another contrast mode, or draw boxes manually.';
   }catch(e){status.textContent=e.message||String(e)}
