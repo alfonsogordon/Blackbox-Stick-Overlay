@@ -225,7 +225,7 @@ import {loadBinary, sampleBinary, getBinaryFields, sampleBinaryFields, getBinary
 import {createMovPng,movPngStructure} from '../mov-png.js';
 import {matchDjiMotion} from '../dji-motion-match.js';
 import {matchGoProMotion} from '../gopro-motion-match.js?v=1.0.1';
-import {createDvrReader,fields as dvrFields} from './dvr-reader.js?v=robust4';
+import {createDvrReader,fields as dvrFields} from './dvr-reader.js?v=robust5';
 'use strict';
 const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d');
 let dvrMode=false,dvrReader=null,dvrStaticFrame=false,dvrPreviewClip=false,dvrLivePreview=false;
@@ -380,7 +380,12 @@ function filterTelemetryFields(){
   if(q&&visible)section.open=true;
  }
 }$('telemetrysearch').addEventListener('input',filterTelemetryFields);
-function telemetryAt(t,index){if(binaryMode){const frame=sampleBinaryFields(t);const v=frame?Number(frame[index]):NaN;return Number.isFinite(v)?v:null}const rows=telemetryRows;if(!rows.length)return null;let lo=0,hi=rows.length-1;while(lo+1<hi){const mid=(lo+hi)>>1;if(rows[mid][0]<t)lo=mid;else hi=mid}const a=rows[lo],b=rows[hi],v=Number((t<=a[0]?a:t>=b[0]?b:a)[index+1]);return Number.isFinite(v)?v:null}
+function telemetryAt(t,index){if(binaryMode){const frame=sampleBinaryFields(t);const v=frame?Number(frame[index]):NaN;return Number.isFinite(v)?v:null}const rows=telemetryRows;if(!rows.length)return null;let lo=0,hi=rows.length-1;while(lo+1<hi){const mid=(lo+hi)>>1;if(rows[mid][0]<t)lo=mid;else hi=mid}const a=rows[lo],b=rows[hi],v=Number((t<=a[0]?a:t>=b[0]?b:a)[index+1]);if(Number.isFinite(v))return v;
+ if(dvrMode){
+  const pos=t<=a[0]?lo:t>=b[0]?hi:lo;
+  for(let k=pos;k>=0;k--){const q=rows[k][index+1];if(Number.isFinite(q))return q;}
+ }
+ return null}
 function smoothedTelemetryAt(t,index,seconds){
  // Time-window sampling is deterministic, including seeking and video export.
  // Unlike electrical-only smoothing this also permits signed gyro / attitude values.
@@ -5938,7 +5943,7 @@ function requestDvrLiveFrame(video){
   // Only retain the latest samples from this continuous playback segment.
   // Explicit seeking clears them, so never paint a previous location's OSD.
   const previous=telemetryRows[telemetryRows.length-1];
-  if(previous&&row[0]>=previous[0]&&row[0]-previous[0]<=3){
+  if(previous&&row[0]>=previous[0]){
    for(let i=1;i<row.length;i++)if(!Number.isFinite(row[i])&&Number.isFinite(previous[i]))row[i]=previous[i];
   }
   telemetryRows=telemetryRows.filter(r=>r[0]<row[0]&&r[0]>=row[0]-3);telemetryRows.push(row);if(!playing)update();
