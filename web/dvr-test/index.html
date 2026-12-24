@@ -225,7 +225,7 @@ import {loadBinary, sampleBinary, getBinaryFields, sampleBinaryFields, getBinary
 import {createMovPng,movPngStructure} from '../mov-png.js';
 import {matchDjiMotion} from '../dji-motion-match.js';
 import {matchGoProMotion} from '../gopro-motion-match.js?v=1.0.1';
-import {createDvrReader,fields as dvrFields} from './dvr-reader.js?v=overlay5';
+import {createDvrReader,fields as dvrFields} from './dvr-reader.js?v=robust4';
 'use strict';
 const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d');
 let dvrMode=false,dvrReader=null,dvrStaticFrame=false,dvrPreviewClip=false,dvrLivePreview=false;
@@ -5937,8 +5937,12 @@ function requestDvrLiveFrame(video){
  task.then(row=>{if(!row||epoch!==dvrLiveEpoch||!dvrLivePreview)return;dvrLiveSampleTime=row[0];dvrLiveError='';
   // Only retain the latest samples from this continuous playback segment.
   // Explicit seeking clears them, so never paint a previous location's OSD.
+  const previous=telemetryRows[telemetryRows.length-1];
+  if(previous&&row[0]>=previous[0]&&row[0]-previous[0]<=3){
+   for(let i=1;i<row.length;i++)if(!Number.isFinite(row[i])&&Number.isFinite(previous[i]))row[i]=previous[i];
+  }
   telemetryRows=telemetryRows.filter(r=>r[0]<row[0]&&r[0]>=row[0]-3);telemetryRows.push(row);if(!playing)update();
- }).catch(e=>{if(epoch===dvrLiveEpoch){dvrLiveError=e.message||String(e);telemetryRows=[];if(!playing)update()}}).finally(()=>{dvrLivePending=false;if(dvrLivePreview&&!playing)requestDvrLiveFrame(video)});
+ }).catch(e=>{if(epoch===dvrLiveEpoch){dvrLiveError=e.message||String(e);if(!playing)update()}}).finally(()=>{dvrLivePending=false;if(dvrLivePreview&&!playing)requestDvrLiveFrame(video)});
 }
 function refreshDvrPreview(){
  const video=$('dvr-preview-video'),readout=$('dvr-readout'),caption=$('dvr-readout-caption');
