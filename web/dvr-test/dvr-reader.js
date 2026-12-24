@@ -136,7 +136,8 @@ export function mergeCandidates(frames){
  return clusters.filter(c=>c.frames.size>=Math.min(2,frames.length)||c.items.some(v=>v.key&&v.conf>=85)).map(c=>{
   const sorted=c.items.slice().sort((a,b)=>b.conf-a.conf),v=sorted[0];
   const keys=[...new Set(c.items.map(i=>i.key).filter(Boolean))];
-  const key=keys.length===1?keys[0]:'';
+  const votes=keys.map(key=>({key,n:c.items.filter(i=>i.key===key).length})).sort((a,b)=>b.n-a.n);
+  const key=keys.length===1?keys[0]:votes[0]&&votes[0].n>=2&&votes[0].n>(votes[1]?.n||0)?votes[0].key:'';
   const padX=Math.min(.008,Math.max(.003,c.h*.17)),padY=Math.max(.002,c.h*.15);
   const x=Math.max(0,Math.min(...c.items.map(i=>i.x))-padX),y=Math.max(0,Math.min(...c.items.map(i=>i.y))-padY);
   const x1=Math.min(1,Math.max(...c.items.map(i=>i.x+i.w))+padX),y1=Math.min(1,Math.max(...c.items.map(i=>i.y+i.h))+padY);
@@ -304,7 +305,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
        analogGrid={...grid,refWidth:im.width,refHeight:im.height};
        if(whole&&!isStill){
         const groups=new Map();
-        const n=4;
+        const n=8;
         for(let i=0;i<n;i++){
          if(cancelled||session!==serial)return;
          await seek((v.duration-.02)*(i+.37)/n);
@@ -316,12 +317,13 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
          }
          status.textContent='Discovering OSD across DVR · '+(i+1)+' / '+n;
         }
-        const ranked=[...groups.values()].filter(a=>a.length>=2).sort((a,b)=>b.length-a.length);
-        const used=new Set();found=[];
+        const ranked=[...groups.values()].filter(a=>a.length>=2||a.some(b=>b.conf>=80)).sort((a,b)=>b.length-a.length);
+        const initial=found.slice();const used=new Set();found=[];
         for(const a of ranked){const key=canonicalKey(a[0].key);if(used.has(key))continue;used.add(key);a.sort((x,y)=>y.conf-x.conf);found.push({...a[0],hits:a.length});}
+        for(const b of initial){if(b.key&&!used.has(canonicalKey(b.key))&&b.conf>=65){used.add(canonicalKey(b.key));found.push(b);}}
        }
        suggestions=found;showSuggestions();$('dvr-progress').value=1;
-       status.textContent='Analogue grid detected · '+grid.rows+' rows · '+grid.fontName+' font · '+found.filter(b=>b.key).length+' suggested fields. Review their values before adding.';if(!digital)return;gridSuggestions=found;
+       status.textContent='Analogue grid detected · '+grid.rows+' rows · '+grid.fontName+' font · '+found.filter(b=>b.key).length+' suggested fields. Automatically applying recognised fields.';if(!digital)return;gridSuggestions=found;
       }
      }
      if($('dvr-engine').value==='analog')throw Error('No reliable analogue grid found. Try a clear frame or generic OCR.');
@@ -372,7 +374,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
    suggestions=mergeCandidates(frames);
    if(gridSuggestions.length){const known=new Set(gridSuggestions.map(b=>canonicalKey(b.key)));suggestions=[...gridSuggestions,...suggestions.filter(b=>!b.key||!known.has(canonicalKey(b.key)))];}
    showSuggestions();
-   status.textContent=suggestions.length?'Detected '+suggestions.length+' possible OSD regions. Review the yellow boxes and choose their fields.':'No consistent OSD text found. Try a clearer flying frame, another contrast mode, or draw boxes manually.';
+   status.textContent=suggestions.length?'Detected '+suggestions.length+' possible OSD regions. Automatically applying identified fields; unidentified regions are optional.':'No consistent OSD text found. Try a clearer flying frame, another contrast mode, or draw boxes manually.';
   }catch(e){status.textContent=e.message||String(e)}
   finally{
    try{if(validFrame())await seek(start)}catch(e){}
