@@ -260,7 +260,7 @@ export function discoverDigitalGrid(image,fonts){
  while(right>W*.76&&dark(right-1))right-=step;
  const areas=[[0,W],[W*.125,W*.75]];
  if(left>W*.025&&W-right>W*.025)areas.push([left,right-left]);
- for(const [origin,width] of areas)for(const cols of [30,40,50,53,60])for(const rows of [16,18,20,22])for(const scale of [.72,1]){
+ for(const [origin,width] of areas)for(const cols of [30,40,50,53,60])for(const rows of [16,18,20,22])for(const scale of [.5,.72,1]){
   const dx=width/cols,dy=H/rows;
   const grid={x:origin+(1-scale)*dx/2,y:(1-scale)*dy/2,dx,dy,glyphWidth:dx*scale,glyphHeight:dy*scale,cols,rows,fontName:'default',digital:true};
   const hits=[];
@@ -268,7 +268,7 @@ export function discoverDigitalGrid(image,fonts){
   hits.sort((a,b)=>b-a);ranked.push({...grid,quality:hits.slice(0,45).reduce((a,b)=>a+b,0)/45});
  }
  let best=null;
- for(const base of ranked.sort((a,b)=>b.quality-a.quality).slice(0,10))for(const ox of [-.2,0,.2])for(const oy of [-.2,0,.2]){
+ for(const base of ranked.sort((a,b)=>b.quality-a.quality).slice(0,14))for(const ox of [-.25,0,.25])for(const oy of [-.25,0,.25]){
   const grid={...base,x:base.x+ox*base.dx,y:base.y+oy*base.dy};
   const found=analogCandidates(readAnalogGrid(image,grid,fonts.default),grid,image).filter(b=>b.key);
   const distinct=new Set(found.map(b=>b.key)).size;
