@@ -1,4 +1,4 @@
-import {grayImage,fitAnalogGrid,readAnalogGrid,analogCandidates,readAnalogNumber} from './analog-osd.js?v=altanchor8';
+import {grayImage,fitAnalogGrid,readAnalogGrid,analogCandidates,readAnalogNumber} from './analog-osd.js?v=direct10';
 // DVR-only experimental numeric OSD reader. All video decoding/OCR happens in the browser.
 export const fields={
  vbat:['Pack voltage','V',0,60,1,'v'],vbatCellVoltage:['Cell voltage','V',2,4.5,2,'v'],
@@ -463,7 +463,7 @@ export function createDvrReader(root,onLoad,onInvalidate=()=>{},isExporting=()=>
     const value=values.get(key);
     if(Number.isFinite(value)){liveHold.set(key,{value,t});return value;}
     const old=liveHold.get(key);
-    return old&&t-old.t<=(key==='gpsAltitude'?.25:3)?old.value:NaN;
+    return old&&t-old.t<=(key==='gpsAltitude'?1.2:3)?old.value:NaN;
    })];
   })().finally(()=>{liveTask=null});
   return liveTask;
