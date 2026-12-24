@@ -29,7 +29,7 @@ function sample(image,x,y){
 }
 function sampleCell(image,grid,c,r,out){
  const x=grid.x+c*grid.dx,y=grid.y+r*grid.dy;
- for(let j=0;j<18;j++)for(let i=0;i<12;i++)out[j*12+i]=sample(image,x+(i+.5)*grid.dx/12,y+(j+.5)*grid.dy/18);
+ for(let j=0;j<18;j++)for(let i=0;i<12;i++)out[j*12+i]=sample(image,x+(i+.5)*(grid.glyphWidth||grid.dx)/12,y+(j+.5)*(grid.glyphHeight||grid.dy)/18);
 }
 function score(cell,g){
  let w=0,b=0,ws=0,bs=0;
@@ -109,7 +109,7 @@ function fitAnalogGridCore(image,fonts){
 export function readAnalogGrid(image,grid,font){
  const masks=compile(font),cell=new Float32Array(N),rows=[];
  for(let r=0;r<grid.rows;r++){
-  const row=[];for(let c=0;c<30;c++){sampleCell(image,grid,c,r,cell);const v=bestGlyph(cell,masks);row.push(v.score>=.175?v:{code:32,score:v.score,margin:v.margin})}rows.push(row);
+  const row=[];for(let c=0;c<(grid.cols||30);c++){sampleCell(image,grid,c,r,cell);const v=bestGlyph(cell,masks);row.push(v.score>=.175?v:{code:32,score:v.score,margin:v.margin})}rows.push(row);
  }
  return rows;
 }
@@ -250,4 +250,22 @@ export function fitAnalogGrid(image,fonts){
   if(grid)return {...grid,x:grid.x+left};
  }
  return fitAnalogGridCore(image,fonts);
+}
+
+export function discoverDigitalGrid(image,fonts){
+ const W=image.width,H=image.height,quick=compile(fonts.default,true),cell=new Float32Array(N),ranked=[];
+ for(const cols of [40,50,53,60])for(const rows of [18,20,22])for(const inset of [0,.125])for(const shift of [0,.5]){
+  const dx=W*(1-2*inset)/cols,dy=H/rows;
+  const grid={x:W*inset+shift*dx,y:0,dx,dy,cols,rows,fontName:'default',digital:true};
+  const hits=[];
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){sampleCell(image,grid,c,r,cell);const g=bestGlyph(cell,quick);if(g.score>.22)hits.push(g.score);}
+  hits.sort((a,b)=>b-a);ranked.push({...grid,quality:hits.slice(0,45).reduce((a,b)=>a+b,0)/45});
+ }
+ let best=null;
+ for(const grid of ranked.sort((a,b)=>b.quality-a.quality).slice(0,8)){
+  const found=analogCandidates(readAnalogGrid(image,grid,fonts.default),grid,image).filter(b=>b.key);
+  const distinct=new Set(found.map(b=>b.key)).size;
+  if(distinct>=3&&(!best||distinct>best.distinct))best={...grid,distinct};
+ }
+ return best;
 }
