@@ -225,7 +225,7 @@ import {loadBinary, sampleBinary, getBinaryFields, sampleBinaryFields, getBinary
 import {createMovPng,movPngStructure} from '../mov-png.js';
 import {matchDjiMotion} from '../dji-motion-match.js';
 import {matchGoProMotion} from '../gopro-motion-match.js?v=1.0.1';
-import {createDvrReader,fields as dvrFields} from './dvr-reader.js?v=robust7';
+import {createDvrReader,fields as dvrFields} from './dvr-reader.js?v=rollback2';
 'use strict';
 const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d');
 let dvrMode=false,dvrReader=null,dvrStaticFrame=false,dvrPreviewClip=false,dvrLivePreview=false;
@@ -5998,6 +5998,8 @@ function setupDvrSource(){
    item.check.checked=!item.cellVoltage;
    if(!item.cellVoltage){const i=visible++;item.x=i%2?.94:.05;item.y=.06+Math.floor(i/2)*.10;item.alignRight=!!(i%2);}
    const previous=saved.find(p=>p.name===item.name&&!matched.has(p));if(previous){matched.add(previous);item.x=previous.x;item.y=previous.y;item.alignRight=previous.alignRight;item.centeredArrow=previous.centeredArrow;item.check.checked=previous.enabled;for(const [k,val] of Object.entries(previous.controls||{})){if(!item[k])continue;if(item[k].type==='checkbox')item[k].checked=!!val;else item[k].value=val;}item.userLabelColour=previous.userLabelColour;item.userValueColour=previous.userValueColour;item.userCellColour=previous.userCellColour;}
+   // DVR values are already in physical units, never restore Blackbox scaling or relative altitude.
+   item.unit.value=f[5];if(item.output.querySelector('option[value="'+f[5]+'"]'))item.output.value=f[5];item.relative.checked=false;item.decimals.value=String(f[4]);
   }
   stickLayout.forEach(st=>st.visible=false);syncStickControls();
   if($('quadshow'))$('quadshow').checked=false;if($('flighttimershow'))$('flighttimershow').checked=false;
