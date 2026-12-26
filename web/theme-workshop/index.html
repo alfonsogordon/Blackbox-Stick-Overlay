@@ -1,0 +1,356 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FPV Overlay Studio · Theme Workshop</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1119;--panel:#151c27;--line:#2a3443;--muted:#a0aebf;--accent:#74ff9e}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#e8edf5;font:14px system-ui,sans-serif}header{padding:20px 28px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}h1{font-size:22px;margin:0}small,.muted{color:var(--muted)}header small{display:block;margin-top:4px}button,input,select{font:inherit;color:inherit;background:#202a38;border:1px solid #39495c;border-radius:7px;padding:9px 12px}button{cursor:pointer}button:hover{border-color:var(--accent)}button.primary{background:#74ff9e;color:#092218;border:0;font-weight:700}main{display:grid;grid-template-columns:minmax(300px,1fr) 330px;gap:18px;padding:20px 28px;max-width:1600px;margin:auto}.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}label{display:flex;align-items:center;gap:7px}.stage{display:flex;align-items:center;justify-content:center;background:#080c12;min-height:200px;border:1px solid var(--line);border-radius:8px;overflow:hidden;position:relative}.stage canvas{display:block;max-width:100%;max-height:70vh;width:auto;height:auto;background:repeating-conic-gradient(#1c2430 0% 25%,#111823 0% 50%) 0/24px 24px;object-fit:contain}.stage video{position:absolute;width:100%;height:100%;object-fit:contain;display:none}.stage video+canvas{position:relative}.stage.hasVideo canvas{background:transparent}.field{display:grid;gap:5px;flex:1;min-width:110px}.field input{width:100%}.list{margin:10px 0;max-height:48vh;overflow:auto;border:1px solid var(--line);border-radius:8px}.item{display:flex;width:100%;border:0;border-bottom:1px solid var(--line);border-radius:0;align-items:center;justify-content:space-between;text-align:left;background:transparent;padding:11px}.item:last-child{border-bottom:0}.item.active{background:#233d36;color:var(--accent)}.item span{font-size:11px;color:var(--muted)}.selected{display:grid;gap:8px}.selected strong{font-size:16px}.mini{width:100%;height:95px;object-fit:contain;display:block;background:#0f151f;border:1px solid var(--line);border-radius:6px}.status{min-height:20px;margin-top:10px;color:var(--accent)}.help{line-height:1.55;margin:12px 0 0}details{margin-top:16px;color:var(--muted)}summary{cursor:pointer;color:#e8edf5}input[type=file]{display:none}footer{margin-top:12px;color:var(--muted);font-size:12px} @media(max-width:850px){main{grid-template-columns:1fr;padding:12px}header{padding:15px}.list{max-height:240px}.stage canvas{max-height:60vh}}
+</style></head><body>
+<header><div><h1>Theme Workshop</h1><small>FPV Overlay Studio · F16 template · TEST v1</small></div><div class="toolbar" style="margin:0"><button id="template" class="primary">Download template ZIP</button><button id="import">Import ZIP</button><button id="export">Export theme ZIP</button></div></header>
+<main><section class="panel"><div class="toolbar"><label>Format <select id="format"><option value="landscape">16:9 Landscape</option><option value="portrait">9:16 Portrait</option></select></label><button id="play">Pause</button><label>Scenario <select id="scenario"><option value="cruise">Cruise</option><option value="race">Race</option><option value="low">Low battery</option></select></label><button id="video">Background video</button><button id="clearVideo" hidden>Remove video</button></div><div class="stage" id="stage"><video id="bg" muted loop playsinline></video><canvas id="view" width="1920" height="1080"></canvas></div><div class="toolbar" style="margin:14px 0 0"><label class="field">Theme name<input id="name" value="My F16 theme" maxlength="80"></label><label class="field">Creator<input id="author" placeholder="Your name" maxlength="80"></label></div><div id="status" class="status" role="status"></div><details open><summary>How to make a theme</summary><p class="help">Choose a component, download its transparent artwork and edit it in your image editor. Keep the PNG dimensions and transparency. The artwork download excludes live text; the reference download includes sample values. Upload your replacement and use the live preview to test it. Both aspect ratios have independent artwork. Export your ZIP and send it to the Studio team for integration.</p><p class="help">Replacement artwork is static; live numbers and labels stay animated. Moving tapes, graph traces and other procedural shapes stay live in <b>Overlay artwork</b> mode, or are replaced by the image in <b>Replace graphics</b> mode. No scripts are imported. The simulation is not real flight data.</p></details></section>
+<aside class="panel"><label class="field">Find an element<input id="search" placeholder="Speed, heading, battery…"></label><div id="list" class="list"></div><div class="selected"><strong id="selected"></strong><img id="mini" class="mini" alt="Element reference preview"><button id="download">Download transparent artwork PNG</button><button id="reference">Download reference PNG (with text)</button><button id="upload" class="primary">Upload replacement PNG</button><label>Mode <select id="mode"><option value="replace">Replace graphics</option><option value="overlay">Overlay artwork (keep live instrument)</option></select></label><button id="reset">Reset this element</button><small id="dimensions"></small></div><footer>All editing is local. Save your work using Export theme ZIP.</footer></aside></main>
+<input id="imageFile" type="file" accept="image/png"><input id="zipFile" type="file" accept=".zip,application/zip"><input id="videoFile" type="file" accept="video/*">
+<script>
+// Workshop-only simulated telemetry adapter, intentionally independent of Studio.
+const ui=id=>document.getElementById(id), canvas=ui('view');
+let ctx=canvas.getContext('2d'), t=0, playing=true, selected='heading', forced=null, captureMode='all', currentFormat='landscape',renderFormat='landscape',originalOnly=false;
+const edits={landscape:{},portrait:{}}, actualBounds={}, refs={landscape:{},portrait:{}};
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)), f16Wrap=x=>(x%360+360)%360, f16Delta=(x,y)=>((x-y+540)%360)-180;
+const controls={lead:{value:'0'},hudmotion:{checked:true},hudmotionsource:{value:'auto'},hudmotionstrength:{value:'100'},f16speedsource:{value:'auto'},quadshow:{checked:false}};
+const $=id=>controls[id]||{checked:true,value:'0'};
+const demoMode=true,binaryMode=false,samples=[],duration=3600,telemetryWidgets=[{name:'flightMode'}],quadLayout={x:.5,y:.5};
+const names=['speed','alt','airspeed','track','bearing','distance','waypointBearing','waypoint','waypointDist','lq','bitrate','sats','aoa','mach','radar','radarStatus','trip','volts'];
+const f16Fields=()=>Object.fromEntries(names.map(name=>[name,{name,unit:{value:name==='aoa'?'degrees':''}}]));
+const f16Norm=x=>String(x).toLowerCase(),f16SpeedFactors={},f16DistanceFactors={};
+const f16GpsValid=()=>true, f16Vertical=(_,at)=>3*Math.sin(at*.5), aviationReading=()=>null;
+const vals=(at)=>{const race=ui('scenario').value==='race', low=ui('scenario').value==='low';return {speed:(race?31:19)+5*Math.sin(at*.55),alt:82+18*Math.sin(at*.25),airspeed:22+3*Math.sin(at*.5),track:f16Wrap(246+35*Math.sin(at*.33)),bearing:265, distance:180+45*Math.sin(at*.2),waypointBearing:279,waypoint:3,waypointDist:420,lq:98,bitrate:50,sats:14,aoa:5+2*Math.sin(at),mach:.08,radar:75,radarStatus:1,trip:2100+at*8,volts:(low?3.30:4.02)-.055*Math.sin(at*1.3),flightMode:1}};
+const f16Read=(item,at)=>item?vals(at)[item.name]??null:null, f16Physical=(item,at)=>f16Read(item,at), f16SmoothedAngle=f16Read;
+const f16Instrument=(item,at)=>{const v=f16Read(item,at);if(v===null)return null;const speed=item.name!=='alt';const factor=speed?1/3.6:1;return {value:v/factor,shown:String(Math.round(v/factor)),label:speed?'KM/H':'M',si:v,factor}};
+const f16SmoothAttitude=(at)=>({roll:Math.sin(at*.8)*.3,pitch:Math.sin(at*.57)*.35,source:'demo'}),aviationAttitude=()=>null,quadHudMotion=()=>null;
+const getSample=at=>[0,0,0,1500+350*Math.sin(at*.75)],readableFlightModes=()=> 'ANGLE',isFlightModeField=x=>x==='flightMode';
+const f16Power=(_,at)=>({cell:vals(at).volts,amps:16+8*Math.sin(at*.6),scale:1,cells:1});
+const f16Route=(_,at)=>({total:2100,points:Array.from({length:30},(_,i)=>({lat:51.4+.0006*Math.sin(i*.18),lon:-2.3+.0008*Math.cos(i*.18),break:false}))});
+function workshopPart(id,x,y,bw,bh,paint,w,h){
+ if(forced&&forced!==id)return;
+ actualBounds[id]={x:x*w,y:y*h,w:bw*w,h:bh*h};
+ const edit=!forced&&!originalOnly&&edits[renderFormat][id], ref=refs[renderFormat][id];
+ // Canvas methods are temporarily masked only within the original part callback.
+ const mask=captureMode==='art'?['fillText','strokeText']:edit?.mode==='replace'?['stroke','fill','fillRect','strokeRect','drawImage']:[]; 
+ ctx.save();
+ if(edit&&ref){const b=actualBounds[id],r=ref.rect;const dx=b.x+b.w/2-(ref.bounds.x+ref.bounds.w/2),dy=b.y+b.h/2-(ref.bounds.y+ref.bounds.h/2);
+ ctx.drawImage(edit.img,r.x+dx,r.y+dy,r.w,r.h);}
+ const old={};for(const key of mask){old[key]=ctx[key];ctx[key]=()=>{};}
+ try{paint()}finally{for(const key of mask)ctx[key]=old[key];ctx.restore()}
+}
+const f16PartNames={"heading":"Heading scale","steering":"Home steering cue","bank":"Bank angle","ladder":"Pitch ladder","datum":"Aircraft datum","fpm":"Flight path marker","speed":"Speed tape","gpsspeed":"GPS speed","airspeed":"Airspeed","alt":"Altitude tape","vertical":"Vertical speed","verticaltrend":"Climb / descent cue","throttle":"Throttle","g":"G load","peak":"Peak G","aoa":"Angle of attack","mach":"Mach","radar":"Range / radar altitude","radarstatus":"Radar status","lq":"RX link quality","vtx":"VTX bitrate","sats":"Satellites","mode":"Flight mode","waypoint":"Waypoint","home":"Home distance","trip":"Trip distance","homearrow":"Home bearing","cell":"Cell voltage","amps":"Current","powergraph":"Voltage graph","route":"GPS trail"};
+function drawF16Hud(w,h,t,p,accent,opacity,portrait){
+ const top=$('hudtop').checked,centre=$('hudcentre').checked,sides=$('hudsides').checked,bottom=$('hudbottom').checked;
+ const nav=$('f16nav')?.checked!==false,link=$('f16link')?.checked!==false,power=$('f16power')?.checked!==false,routeOn=$('f16route')?.checked!==false;
+ const at=clamp(t-(Number($('lead').value)||0),0,duration);
+ const f=f16Fields(),gpsValid=f16GpsValid(f,at);
+ const spd=f16Instrument(f.speed,at,f16SpeedFactors,gpsValid);
+ const altitude=f16Instrument(f.alt,at,f16DistanceFactors,gpsValid||!/^gps/.test(f16Norm(f.alt?.name||'')));
+ const vs=f16Vertical(f,at,gpsValid);
+ const speedSource=$('f16speedsource')?.value||'auto',airSelected=speedSource==='air';
+ const has3d=speedSource==='auto'&&spd?.si!==null&&Number.isFinite(spd?.si)&&Number.isFinite(vs)&&Number.isFinite(spd?.factor)&&gpsValid;
+ const speed3d=has3d?Math.hypot(spd.si,vs)/spd.factor:null;
+ const displaySpeed=airSelected?f16Instrument(f.airspeed,at,f16SpeedFactors,true):has3d?{...spd,value:speed3d,shown:String(Math.round(speed3d))}:spd;
+ const track=gpsValid?f16SmoothedAngle(f.track,at):null;
+ const compass=track===null?aviationReading('gpscompass',t):null;
+ const heading=track!==null?track:compass&&compass.label!=='GPS COG'?f16Wrap(f16Smooth(tm=>{const v=aviationReading('gpscompass',tm);return v&&v.label!=='GPS COG'?v.value*Math.PI/180:null},t,true)*180/Math.PI):null;
+ const headingLabel=track!==null?'TRK':heading!==null?'MAG HDG':'HDG';
+ const homeBearing=gpsValid?f16SmoothedAngle(f.bearing,at):null;
+ const homeDist=gpsValid?f16Physical(f.distance,at,f16DistanceFactors):null;
+ const waypointBearing=f16SmoothedAngle(f.waypointBearing,at),waypointId=f16Read(f.waypoint,at);
+ const waypointDist=f16Physical(f.waypointDist,at,f16DistanceFactors);
+ const move=$('hudmotion').checked&&$('hudmotionsource').value!=='off';
+ const strength=clamp(Number($('hudmotionstrength').value)/100,0,2);
+ const attitude=move&&!demoMode&&$('hudmotionsource').value!=='sticks'?f16SmoothAttitude(t,aviationAttitude,true):null;
+ const fallback=move?f16SmoothAttitude(t,quadHudMotion,false):{roll:0,pitch:0,source:'off'};
+ const bank=attitude?attitude.roll*strength:fallback.roll*strength*Math.PI/3;
+ const pitchDeg=attitude?attitude.pitch*180/Math.PI*strength:clamp(fallback.pitch*strength,-1.5,1.5)*32;
+ const scale=Math.max(.45,Math.min(w/(portrait?850:1550),h/(portrait?1350:880)));
+ const tick=Math.max(1,1.4*scale),ink=p; // monochrome aircraft combiner; user controls its colour.
+ const cy=(portrait?.463:.485)*h, datumX=w*.5;
+ const barStep=Math.min(h*.063,w*.075),pxPerDegree=barStep/5;
+ const left=portrait?.245:.257,right=portrait?.755:.743;
+ ctx.save();ctx.lineCap='square';ctx.lineJoin='miter';
+ const stroke=(points,alpha=.95,width=tick,color=ink,dashes=[])=>{
+  ctx.save();ctx.globalAlpha=opacity*alpha;ctx.strokeStyle=color;ctx.lineWidth=width;ctx.setLineDash(dashes);
+  ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x*w,y*h):ctx.moveTo(x*w,y*h));ctx.stroke();ctx.restore();
+ };
+ const text=(s,x,y,size=14,align='center',alpha=.95,color=ink,maxWidth=null)=>{
+  if(s===null||s===undefined||s==='')return;
+  ctx.save();ctx.globalAlpha=opacity*alpha;ctx.fillStyle=color;ctx.textAlign=align;ctx.textBaseline='middle';
+  let px=Math.max(8,scale*size);ctx.font='600 '+px+'px monospace';
+  if(maxWidth&&ctx.measureText(String(s)).width>maxWidth){px*=maxWidth/ctx.measureText(String(s)).width;ctx.font='600 '+Math.max(8,px)+'px monospace'}
+  ctx.fillText(String(s),x*w,y*h);ctx.restore();
+ };
+ const circle=(x,y,r,alpha=.98)=>{ctx.save();ctx.globalAlpha=opacity*alpha;ctx.strokeStyle=ink;ctx.lineWidth=tick*1.35;ctx.beginPath();ctx.arc(x*w,y*h,r,0,Math.PI*2);ctx.stroke();ctx.restore()};
+ const dot=(x,y,r)=>{ctx.save();ctx.globalAlpha=opacity;ctx.fillStyle=ink;ctx.beginPath();ctx.arc(x*w,y*h,r,0,Math.PI*2);ctx.fill();ctx.restore()};
+ const arrow=(x,y,angle,size)=>{
+  ctx.save();ctx.translate(x*w,y*h);ctx.rotate(angle*Math.PI/180);ctx.strokeStyle=ink;ctx.globalAlpha=opacity;ctx.lineWidth=tick*1.35;
+  ctx.beginPath();ctx.moveTo(0,-size);ctx.lineTo(size*.54,size*.65);ctx.lineTo(0,size*.20);ctx.lineTo(-size*.54,size*.65);ctx.closePath();ctx.stroke();ctx.restore();
+ };
+ const part=(id,x,y,bw,bh,paint)=>workshopPart(id,x,y,bw,bh,paint,w,h);
+ const number=(v,d=0)=>Number.isFinite(v)?v.toFixed(d):null;
+ // Top: authentic compact heading scale with a fixed centre index. GPS
+ // ground track is clearly identified instead of passing it off as a heading.
+ if(top){
+  const hy=portrait?.174:.155,span=portrait?.30:.23;
+  part('heading',.5-span,hy-.078,2*span,.09,()=>{
+  text(headingLabel,.5,hy-.065,12);
+  text(heading!==null?String(Math.round(heading)%360).padStart(3,'0')+'°':'---',.5,hy-.039,23);
+  stroke([[.5-.043,hy-.014],[.5,hy+.006],[.5+.043,hy-.014]],.95,tick*1.2);
+  if(heading!==null){
+   const base=Math.floor(heading/5)*5;
+   for(let i=-9;i<=9;i++){
+    const n=base+i*5,dx=f16Delta(n,heading),x=.5+dx/38*span;
+    if(Math.abs(dx)>38||Math.abs(x-.5)<.045)continue;
+    const major=n%10===0;
+    stroke([[x,hy],[x,hy-(major?.020:.010)]],major?.93:.65);
+    if(major)text(String(Math.round(f16Wrap(n)/10)%36).padStart(2,'0'),x,hy-.033,12);
+   }
+   stroke([[.5-span,hy],[.455,hy]],.8);stroke([[.545,hy],[.5+span,hy]],.8);
+  }else stroke([[.5-span,hy],[.455,hy]],.5),stroke([[.545,hy],[.5+span,hy]],.5);
+  });
+  if(nav&&track!==null&&homeBearing!==null){
+    const d=f16Delta(homeBearing,track),x=.5+clamp(d/38,-1,1)*span;
+    part('steering',x-.014,hy+.003,.028,.032,()=>stroke([[x,hy+.007],[x+.006,hy+.018],[x,hy+.029],[x-.006,hy+.018],[x,hy+.007]],1,tick*1.3));
+  }
+  // Roll-angle arc and moving pointer, separate from the pitch ladder.
+  const r=Math.min(w*.12,h*.088),originY=(portrait?.278:.285)*h;
+  part('bank',.5-(r+12*scale)/w,(originY-r-12*scale)/h,2*(r+12*scale)/w,(r*.72+16*scale)/h,()=>{
+  ctx.save();ctx.strokeStyle=ink;ctx.globalAlpha=opacity*.85;ctx.lineWidth=tick;
+  ctx.beginPath();ctx.arc(datumX,originY,r,Math.PI*1.16,Math.PI*1.84);ctx.stroke();
+  for(const d of [-60,-45,-30,-20,-10,0,10,20,30,45,60]){
+   const a=(-90+d)*Math.PI/180,l=(d%30===0?9:5)*scale;
+   ctx.beginPath();ctx.moveTo(datumX+Math.cos(a)*r,originY+Math.sin(a)*r);
+   ctx.lineTo(datumX+Math.cos(a)*(r+l),originY+Math.sin(a)*(r+l));ctx.stroke();
+  }
+  ctx.restore();
+  const roll=((bank*180/Math.PI+180)%360+360)%360-180;
+  const ba=(-90+clamp(roll,-60,60))*Math.PI/180,bx=(datumX+Math.cos(ba)*(r-9*scale))/w,by=(originY+Math.sin(ba)*(r-9*scale))/h;
+  stroke([[bx-.007,by+.010],[bx,by-.002],[bx+.007,by+.010]],1,tick*1.3);
+  });
+  if(link){
+   const lq=demoMode?98+2*Math.sin(at*.4):f16Read(f.lq,at);
+   const bitrate=demoMode?50:f16Read(f.bitrate,at),sat=f16Read(f.sats,at);
+   const status=[['lq','RX LQ',Number.isFinite(lq)&&lq>=0&&lq<=100?Math.round(lq)+'%':null],
+    ['vtx','VTX',Number.isFinite(bitrate)&&bitrate>=0?number(bitrate,1)+' Mb/s':null],
+    ['sats','SAT',Number.isFinite(sat)&&sat>=0?String(Math.round(sat)):null]].filter(v=>v[2]!==null);
+   if(portrait){
+    status.forEach(([id,label,value],i)=>{const x=.18+i*.32;part(id,x-.14,.021,.28,.05,()=>{text(label,x,.035,11);text(value,x,.058,18)})});
+   }else status.forEach(([id,label,value],i)=>{const y=.045+i*.031;part(id,.77,y-.014,.20,.028,()=>{text(label,.96,y,12,'right',.8);text(value,.86,y,16,'right')})});
+  }
+ }
+ if(centre){
+  // Solid climb rungs and dashed dive rungs, each in five-degree increments.
+  // Longer zero horizon; outer ends fold toward the horizon on both sides.
+  part('ladder',.294,portrait?.28:.285,.412,portrait?.365:.43,()=>{
+  ctx.save();ctx.beginPath();ctx.rect(w*.294,h*(portrait?.28:.285),w*.412,h*(portrait?.365:.43));ctx.clip();
+  ctx.translate(datumX,cy);ctx.rotate(-bank);ctx.translate(0,clamp(pitchDeg,-90,90)*pxPerDegree);
+  for(let deg=-90;deg<=90;deg+=5){
+   const y=-deg*pxPerDegree,inner=w*.039,outer=w*(deg===0?.167:Math.max(.065,.115-Math.abs(deg)*.0005));
+   ctx.save();ctx.strokeStyle=ink;ctx.fillStyle=ink;ctx.globalAlpha=opacity*(deg===0?.98:.84);ctx.lineWidth=tick*(deg===0?1.4:1);
+   ctx.setLineDash(deg<0?[scale*7,scale*5]:[]);
+   for(const side of [-1,1]){
+    ctx.beginPath();ctx.moveTo(side*inner,y);ctx.lineTo(side*outer,y);
+    if(deg!==0)ctx.lineTo(side*outer,y+Math.sign(deg)*barStep*.17);ctx.stroke();
+   }
+   ctx.setLineDash([]);
+   if(deg!==0){
+    ctx.font='600 '+Math.max(8,scale*12)+'px monospace';ctx.textBaseline='middle';
+    ctx.textAlign='right';ctx.fillText(String(deg),-outer-5*scale,y);
+    ctx.textAlign='left';ctx.fillText(String(deg),outer+5*scale,y);
+   }
+   ctx.restore();
+  }
+  ctx.restore();
+  });
+  // Fixed aircraft datum; the circular marker depicts an estimated vertical
+  // ground-flight vector only with calibrated speed, climb and attitude.
+  const fixed=cy/h-.051;
+  part('datum',.44,fixed-.012,.12,.034,()=>stroke([[.447,fixed],[.478,fixed],[.489,fixed+.010],[.5,fixed-.002],[.511,fixed+.010],[.522,fixed],[.553,fixed]],1,tick*1.45));
+  const vector=move&&attitude&&Number.isFinite(spd?.si)&&spd.si>2&&Number.isFinite(vs);
+  const gamma=vector?Math.atan2(vs,spd.si)*180/Math.PI:0;
+  const fy=vector?clamp((cy+(pitchDeg-gamma)*pxPerDegree)/h,portrait?.315:.32,portrait?.615:.675):cy/h+.024;
+  const radius=Math.max(4,scale*11),rx=radius/w,ry=radius/h;
+  part('fpm',.5-rx*3,fy-ry*2.5,rx*6,ry*5.9,()=>{
+  circle(.5,fy,radius);
+  stroke([[.5-rx*2.65,fy],[.5-rx,fy]],1,tick*1.3);
+  stroke([[.5+rx,fy],[.5+rx*2.65,fy]],1,tick*1.3);
+  stroke([[.5,fy-ry],[.5,fy-ry*2.05]],1,tick*1.3);
+  text(vector?'VEC':'REF',.5,fy+ry*2.4,10,'center',.8);
+  });
+ }
+ if(sides){
+  // Scrolling tapes use the actual configured units, with F-16-style
+  // angular readout frames. Negative altitude remains valid.
+  const mid=portrait?.464:.485,y0=portrait?.307:.315,y1=portrait?.621:.668;
+  for(const side of [-1,1]){
+   const isSpeed=side<0,reading=isSpeed?displaySpeed:altitude,rail=isSpeed?left:right,dir=isSpeed?1:-1;
+   const outer=isSpeed?(portrait?.022:.12):(portrait?.978:.88);
+   const inside=rail-dir*.012,notch=rail-dir*.001,boxHalf=portrait?.025:.034;
+   const boxX=(outer+inside)/2;
+   part(isSpeed?'speed':'alt',isSpeed?outer-.007:rail-.065,y0-.012,Math.abs(rail-outer)+.072,y1-y0+.024,()=>{
+   stroke([[rail,y0],[rail,y1]],.88);
+   if(reading&&Number.isFinite(reading.value)){
+    const majorStep=isSpeed?10:reading.label==='FT'?50:25,minorStep=majorStep/5;
+    const gap=(y1-y0)/20,base=Math.floor(reading.value/minorStep)*minorStep;
+    for(let i=-13;i<=13;i++){
+     const value=base+i*minorStep,y=mid+(reading.value-value)/minorStep*gap;
+     if(y<y0||y>y1||(isSpeed&&value<0))continue;
+     const major=Math.abs(value/majorStep-Math.round(value/majorStep))<1e-6;
+     stroke([[rail,y],[rail+dir*(major?.018:.009),y]],major?.9:.62);
+     if(major)text(String(Math.round(value)),rail+dir*.023,y,portrait?11:12,isSpeed?'left':'right',.92);
+    }
+   }
+   stroke([[outer,mid-boxHalf],[inside-dir*.012,mid-boxHalf],[notch,mid],[inside-dir*.012,mid+boxHalf],[outer,mid+boxHalf],[outer,mid-boxHalf]],1,tick*1.5);
+   text(isSpeed?(airSelected?'AIR':has3d?'3D':'GS')+' '+(reading?.label||''):'ALT '+(reading?.label||''),boxX,mid-boxHalf-.017,12);
+   text(reading?.shown||'---',boxX-dir*.006,mid,portrait?25:31,'center',1,ink,Math.abs(inside-outer)*w*.84);
+   });
+   if(isSpeed&&(has3d||airSelected)&&spd)part('gpsspeed',boxX-.064,mid+boxHalf+.011,.128,.032,()=>text('GPS '+spd.shown,boxX,mid+boxHalf+.027,15));
+   if(isSpeed&&!airSelected&&f.airspeed){
+    const air=f16Physical(f.airspeed,at,f16SpeedFactors),factor=spd?.factor||1;
+    if(air!==null){const y=mid+boxHalf+(has3d?.053:.027);part('airspeed',boxX-.07,y-.014,.14,.028,()=>text('AIR '+Math.round(air/factor)+' '+(spd?.factor?spd.label:'M/S'),boxX,y,12))}
+   }
+   if(!isSpeed&&Number.isFinite(vs)){
+    part('vertical',boxX-.069,mid+boxHalf+.009,.138,.036,()=>{
+    text((vs>0?'+':'')+number(vs,1)+' M/S',boxX,mid+boxHalf+.027,15);
+    });
+    // Separate vertical trend cue next to the altitude scale.
+    const trend=clamp(vs/10,-1,1)*.09;
+    part('verticaltrend',rail-dir*.018-.009,Math.min(mid,mid-trend)-.008,.018,Math.max(.016,Math.abs(trend)+.016),()=>stroke([[rail-dir*.018,mid],[rail-dir*.018,mid-trend]],1,tick*1.2));
+   }
+  }
+  const throttle=(demoMode||binaryMode||samples.length)?getSample(at)?.[3]:null;
+  const g=demoMode?1.1+.35*Math.sin(at*.8):f16NormalG(f,at);
+  const peak=demoMode?1.1+.35*Math.sin(Math.min(at*.8,Math.PI/2)):f16PeakG(f,at);
+  const aoa=f.aoa&&(/deg|degrees/i.test(f.aoa.name)||f.aoa.unit?.value==='degrees')?f16Read(f.aoa,at):null,mach=f16Read(f.mach,at),radar=f16Physical(f.radar,at,f16DistanceFactors);
+  const info=[['throttle','T',Number.isFinite(throttle)&&throttle>=950&&throttle<=2050?Math.round(clamp((throttle-1000)/10,0,100))+'%':null],
+   ['g','G',number(g,1)],['peak',demoMode||f.peak?'PEAK G':'PEAK G~',number(peak,1)],['aoa','AOA',aoa===null?null:number(aoa,1)+'°'],['mach','M',number(mach,2)]].filter(z=>z[2]!==null);
+  if(portrait){info.forEach(([id,label,val],i)=>{const x=.06+(i%2)*.61,y=.218+Math.floor(i/2)*.024;part(id,x-.005,y-.011,.24,.022,()=>text(label+' '+val,x,y,11,'left'))})}
+  else info.forEach(([id,label,val],i)=>{const y=.216+i*.022;part(id,.115,y-.01,.14,.022,()=>text(label+' '+val,.12,y,13,'left'))});
+  if(radar!==null){const x=portrait?.94:.88;part('radar',x-.15,.274,.155,.022,()=>text((/^radar/.test(f16Norm(f.radar.name))?'R ':'RNG ')+number(radar)+' M',x,.285,13,'right'))}
+  const radarStatus=f16Read(f.radarStatus,at);
+  if(radarStatus!==null){const x=portrait?.94:.88,y=portrait?.265:.263;part('radarstatus',x-.15,y-.011,.155,.022,()=>text('RDR '+(radarStatus===1?'ON':radarStatus===0?'OFF':String(Math.round(radarStatus))),x,y,12,'right'))}
+ }
+ if(bottom){
+  // Flight-status and home/waypoint information are genuine FPV equivalents
+  // of a jet HUD's NAV block, never a fabricated aircraft mode.
+  const loggedTrip=gpsValid?f16Physical(f.trip,at,f16DistanceFactors):null;
+  const route=(routeOn||(nav&&loggedTrip===null))?f16Route(f,at):null;
+  const trip=loggedTrip!==null?loggedTrip:route?.total??null;
+  const fmtDist=v=>v===null||!Number.isFinite(v)?null:v>=1000?(v/1000).toFixed(2)+' KM':Math.round(v)+' M';
+  const mode=telemetryWidgets.find(v=>isFlightModeField(v.name)),modeRaw=f16Read(mode,at);
+  const modeText=modeRaw===null?null:readableFlightModes(modeRaw);
+  if(modeText){const y=portrait?.681:.752;part('mode',.35,y-.014,.30,.028,()=>text(modeText,.5,y,13))}
+  if(nav){
+   const nx=portrait?.96:.93,ny=portrait?.65:.732;
+   const records=[];
+   if(waypointId!==null||waypointDist!==null||waypointBearing!==null)records.push(['waypoint','WPT '+(waypointId===null?'':Math.round(waypointId)),(waypointBearing===null?'':Math.round(waypointBearing)+'° ')+(fmtDist(waypointDist)||'')]);
+   if(homeDist!==null||homeBearing!==null)records.push(['home','HOME',(track===null&&homeBearing!==null?Math.round(homeBearing)+'° ':'')+(fmtDist(homeDist)||'')]);
+   if(trip!==null)records.push(['trip',loggedTrip!==null?'TRIP':'TRIP ~',fmtDist(trip)]);
+   records.forEach(([id,label,value],i)=>{const y=ny+i*(portrait?.023:.037);part(id,nx-.20,y-.012,.21,.025,()=>{text(label,nx-.19,y,12,'left',.8);text(value,nx,y,17,'right')})});
+   if(homeBearing!==null&&track!==null)part('homearrow',nx-.275,ny-.037,.07,.074,()=>arrow(nx-.24,ny,f16Delta(homeBearing,track),Math.max(9,scale*18)));
+  }
+  // Power history: a deterministic trailing 12-second per-cell voltage trace.
+  if(power){
+   const pw=f16Power(f,at);
+   const gx=portrait?.52:.18,gy=portrait?.902:.843,gw=portrait?.44:.135,gh=portrait?.049:.057;
+   if(pw.cell!==null||pw.amps!==null){
+    part('cell',gx-.006,gy-.055,gw*.52,.05,()=>{text('CELL',gx,gy-.042,11,'left',.85);text(pw.cell===null?'---':number(pw.cell,2)+' V',gx,gy-.021,18,'left')});
+    part('amps',gx+gw*.52,gy-.055,gw*.5,.05,()=>{text('AMPS',gx+gw,gy-.042,11,'right',.85);text(pw.amps===null?'---':number(pw.amps,1)+' A',gx+gw,gy-.021,18,'right')});
+    if(pw.cell!==null)part('powergraph',gx-.005,gy-.005,gw+.01,gh+.01,()=>{
+     const values=[];for(let j=0;j<=32;j++){const sample=at-12+12*j/32;
+      const raw=sample<0?null:f16Read(f.volts,sample),v=raw===null?null:raw*pw.scale/pw.cells;
+      values.push(Number.isFinite(v)?v:null);
+     }
+     const valid=values.filter(v=>v!==null),high=Math.max(4.25,...valid),low=Math.min(3.1,...valid),points=[];
+     stroke([[gx,gy+gh],[gx+gw,gy+gh]],.45);
+     let lastPoint=null;
+     for(let j=0;j<values.length;j++){
+      if(values[j]===null){if(points.length>1)stroke(points,1,tick*1.35);points.length=0;continue}
+      lastPoint=[gx+gw*j/32,gy+gh*(1-(values[j]-low)/Math.max(.1,high-low))];points.push(lastPoint);
+     }
+     if(points.length>1)stroke(points,1,tick*1.35);
+     if(lastPoint)dot(...lastPoint,Math.max(1.5,scale*2.5));
+    });
+   }
+  }
+  // GPS breadcrumb trace is intentionally map-free: no third-party imagery,
+  // terrain/elevation claims or remote network requests.
+  if(routeOn&&route?.points.length>1){
+   const points=route.points,first=points[0],last=points[points.length-1],cos=Math.cos(first.lat*Math.PI/180);
+   const local=points.map(v=>({x:f16Delta(v.lon,first.lon)*cos,y:v.lat-first.lat,break:v.break}));
+   const xs=local.map(v=>v.x),ys=local.map(v=>v.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+   const left=portrait?.035:.027,top=portrait?.862:($('quadshow')?.checked&&quadLayout.x<.22&&quadLayout.y>.65?.59:.765),ww=portrait?.405:.127,hh=portrait?.112:.154;
+   const margin=scale*8,k=Math.min((ww*w-margin*2)/Math.max(.000015,maxX-minX),(hh*h-margin*2)/Math.max(.000015,maxY-minY));
+   const map=v=>[left+ww/2+(v.x-(minX+maxX)/2)*k/w,top+hh/2-(v.y-(minY+maxY)/2)*k/h];
+   part('route',left-.005,top-.027,ww+.01,hh+.032,()=>{
+   stroke([[left,top],[left+ww,top],[left+ww,top+hh],[left,top+hh],[left,top]],.62);
+   text('GPS TRACE',left,top-.016,10,'left');
+   text('N',left+.012,top+.016,10,'left');
+   let path=[];for(const v of local){if(v.break&&path.length){if(path.length>1)stroke(path,.8,tick);path=[]}path.push(map(v))}
+   if(path.length>1)stroke(path,.9,tick);
+   const start=map(local[0]),end=map(local[local.length-1]);circle(start[0],start[1],Math.max(2,scale*3),.85);dot(end[0],end[1],Math.max(2,scale*3));
+   });
+  }
+ }
+ ctx.restore();
+}
+
+const dims={landscape:[1920,1080],portrait:[1080,1920]}, ids=Object.keys(f16PartNames);
+const captureCanvas=document.createElement('canvas'), refTime=18;
+function frame(target,format,at,only=null,layer='all',original=false){
+ const old=ctx;ctx=target.getContext('2d');forced=only;captureMode=layer;renderFormat=format;originalOnly=original;ctx.clearRect(0,0,target.width,target.height);
+ try{drawF16Hud(target.width,target.height,at,'#74ff9e','#b8ffba',1,format==='portrait')}
+ finally{forced=null;captureMode='all';originalOnly=false;ctx=old}
+}
+function cropReference(format,id,art=false){
+ const [w,h]=dims[format];captureCanvas.width=w;captureCanvas.height=h;
+ frame(captureCanvas,format,refTime,id,'all');
+ const b={...actualBounds[id]};if(!Number.isFinite(b.x))throw Error('Missing reference '+id);
+ const cc=captureCanvas.getContext('2d'),pixels=cc.getImageData(0,0,w,h).data;
+ let l=Math.floor(b.x),r=Math.ceil(b.x+b.w),top=Math.floor(b.y),bottom=Math.ceil(b.y+b.h);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(pixels[(y*w+x)*4+3]){l=Math.min(l,x);r=Math.max(r,x+1);top=Math.min(top,y);bottom=Math.max(bottom,y+1)}
+ l=Math.max(0,l-5);top=Math.max(0,top-5);r=Math.min(w,r+5);bottom=Math.min(h,bottom+5);
+ const rect={x:l,y:top,w:Math.max(1,r-l),h:Math.max(1,bottom-top)};
+ refs[format][id]={bounds:b,rect};if(art)frame(captureCanvas,format,refTime,id,'art');
+ const out=document.createElement('canvas');out.width=rect.w;out.height=rect.h;out.getContext('2d').drawImage(captureCanvas,l,top,rect.w,rect.h,0,0,rect.w,rect.h);return out;
+}
+function getRef(format,id){if(!refs[format][id])cropReference(format,id);return refs[format][id]}
+function download(blob,name){const a=document.createElement('a');const url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
+function png(c){return new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(Error('PNG encoding failed')),'image/png'))}
+function status(s){ui('status').textContent=s}
+function refreshList(){const q=ui('search').value.toLowerCase();ui('list').replaceChildren();for(const id of ids.filter(id=>(f16PartNames[id]+' '+id).toLowerCase().includes(q))){const b=document.createElement('button');b.className='item'+(id===selected?' active':'');b.textContent=f16PartNames[id];const label=document.createElement('span');label.textContent=edits[currentFormat][id]?'CUSTOM':'F16';b.append(label);b.onclick=()=>{selected=id;refreshSelected()};ui('list').append(b)}}
+function refreshSelected(){refreshList();ui('selected').textContent=f16PartNames[selected];const ref=cropReference(currentFormat,selected),edit=edits[currentFormat][selected];ui('mini').src=edit?edit.img.src:ref.toDataURL();ui('dimensions').textContent=ref.width+' × '+ref.height+' px · '+currentFormat;ui('mode').value=edit?.mode||'replace';ui('reset').disabled=!edit}
+function setFormat(format){currentFormat=format;ui('format').value=format;[canvas.width,canvas.height]=dims[format];refreshSelected()}
+ui('search').oninput=refreshList;ui('format').onchange=e=>setFormat(e.target.value);ui('play').onclick=()=>{playing=!playing;ui('play').textContent=playing?'Pause':'Play';if(!ui('bg').paused&&!playing)ui('bg').pause();else if(playing&&ui('bg').src)ui('bg').play().catch(()=>{})};
+ui('download').onclick=async()=>download(await png(cropReference(currentFormat,selected,true)),currentFormat+'-'+selected+'.png');
+ui('reference').onclick=async()=>download(await png(cropReference(currentFormat,selected)),currentFormat+'-'+selected+'-reference.png');
+ui('upload').onclick=()=>ui('imageFile').click();
+async function decodePNG(blob){if(blob.size>12*1024*1024)throw Error('Image too large (12 MB max)');const bytes=new Uint8Array(await blob.slice(0,24).arrayBuffer());if(bytes.length<24||[137,80,78,71,13,10,26,10].some((v,i)=>bytes[i]!==v))throw Error('Only PNG images are supported');const dv=new DataView(bytes.buffer),w=dv.getUint32(16),h=dv.getUint32(20);if(!w||!h||w>4096||h>4096||w*h>9000000)throw Error('PNG dimensions exceed limit');const url=URL.createObjectURL(blob),img=new Image();try{img.src=url;await img.decode();return {img,blob,url}}catch(e){URL.revokeObjectURL(url);throw e}}
+function replace(format,id,edit){const prev=edits[format][id];if(prev)URL.revokeObjectURL(prev.url);edits[format][id]=edit}
+ui('imageFile').onchange=async e=>{const file=e.target.files[0],format=currentFormat,id=selected,mode=ui('mode').value;e.target.value='';if(!file)return;try{const v=await decodePNG(file);replace(format,id,{...v,mode});refreshSelected();status('Replacement loaded for '+f16PartNames[id])}catch(err){status(err.message)}};
+ui('mode').onchange=e=>{const edit=edits[currentFormat][selected];if(edit)edit.mode=e.target.value};
+ui('reset').onclick=()=>{const edit=edits[currentFormat][selected];if(edit)URL.revokeObjectURL(edit.url);delete edits[currentFormat][selected];refreshSelected();status('Original restored')};
+ui('video').onclick=()=>ui('videoFile').click();let videoURL=null;ui('videoFile').onchange=e=>{const file=e.target.files[0];e.target.value='';if(!file)return;if(videoURL)URL.revokeObjectURL(videoURL);videoURL=URL.createObjectURL(file);const vid=ui('bg');vid.src=videoURL;vid.style.display='block';ui('stage').classList.add('hasVideo');ui('clearVideo').hidden=false;if(playing)vid.play().catch(()=>status('Video could not play'))};
+ui('clearVideo').onclick=()=>{const vid=ui('bg');vid.pause();vid.removeAttribute('src');vid.load();vid.style.display='none';ui('stage').classList.remove('hasVideo');ui('clearVideo').hidden=true;if(videoURL)URL.revokeObjectURL(videoURL);videoURL=null};
+// Standard ZIP (stored entries); reader supports stored and browser-deflated entries.
+const enc=new TextEncoder(), dec=new TextDecoder();
+const crcTable=Array.from({length:256},(_,i)=>{let c=i;for(let j=0;j<8;j++)c=(c&1)?0xedb88320^(c>>>1):c>>>1;return c>>>0});
+function crc32(a){let c=0xffffffff;for(const b of a)c=crcTable[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0}
+function header(n){const a=new Uint8Array(n),dv=new DataView(a.buffer);return {a,u16:(i,v)=>dv.setUint16(i,v,true),u32:(i,v)=>dv.setUint32(i,v,true)}}
+async function makeZip(files){const body=[],central=[];let offset=0,cs=0;for(const [path,blob] of Object.entries(files)){const n=enc.encode(path),a=new Uint8Array(await blob.arrayBuffer()),crc=crc32(a),l=header(30),c=header(46);l.u32(0,0x04034b50);l.u16(4,20);l.u16(6,2048);l.u32(14,crc);l.u32(18,a.length);l.u32(22,a.length);l.u16(26,n.length);c.u32(0,0x02014b50);c.u16(4,20);c.u16(6,20);c.u16(8,2048);c.u32(16,crc);c.u32(20,a.length);c.u32(24,a.length);c.u16(28,n.length);c.u32(42,offset);body.push(l.a,n,a);central.push(c.a,n);offset+=30+n.length+a.length;cs+=46+n.length}const end=header(22);end.u32(0,0x06054b50);end.u16(8,Object.keys(files).length);end.u16(10,Object.keys(files).length);end.u32(12,cs);end.u32(16,offset);return new Blob([...body,...central,end.a],{type:'application/zip'})}
+async function readZip(blob){if(blob.size>100*1024*1024)throw Error('ZIP exceeds 100 MB');const a=new Uint8Array(await blob.arrayBuffer()),d=new DataView(a.buffer),u16=i=>d.getUint16(i,true),u32=i=>d.getUint32(i,true);let end=a.length-22;while(end>=Math.max(0,a.length-65557)&&u32(end)!==0x06054b50)end--;if(end<0||u32(end)!==0x06054b50)throw Error('Invalid ZIP');const count=u16(end+10);if(count>200)throw Error('Too many files');let p=u32(end+16),total=0;const out=new Map();for(let i=0;i<count;i++){if(u32(p)!==0x02014b50)throw Error('Invalid ZIP directory');const flags=u16(p+8),method=u16(p+10),crc=u32(p+16),size=u32(p+20),raw=u32(p+24),nl=u16(p+28),extra=u16(p+30),comment=u16(p+32),off=u32(p+42),name=dec.decode(a.slice(p+46,p+46+nl));p+=46+nl+extra+comment;if(!/^(theme\.json|(?:landscape|portrait)\/[a-z]+\.png)$/.test(name))continue;if(out.has(name)||(flags&1)||raw>12*1024*1024||(total+=raw)>100*1024*1024)throw Error('Unsupported ZIP entry');if(u32(off)!==0x04034b50)throw Error('Invalid ZIP entry');const start=off+30+u16(off+26)+u16(off+28);if(start+size>a.length)throw Error('Truncated ZIP entry');let bytes=a.slice(start,start+size);if(method===8){const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();const chunks=[];let len=0;for(;;){const {done,value}=await reader.read();if(done)break;len+=value.length;if(len>raw){await reader.cancel();throw Error('ZIP entry exceeded declared size')}chunks.push(value)}bytes=new Uint8Array(len);let pos=0;for(const c of chunks){bytes.set(c,pos);pos+=c.length}}else if(method!==0)throw Error('Unsupported ZIP compression');if(bytes.length!==raw||crc32(bytes)!==crc)throw Error('ZIP integrity check failed');out.set(name,new Blob([bytes]))}return out}
+const txt=s=>new Blob([s],{type:'text/plain'});
+const instructions='F16 Theme Workshop v1\n\nEdit the PNGs in landscape/ and portrait/; keep the same pixel size and transparent background. PNGs exclude live text (text-only elements start blank). Reference guides include example telemetry, not editable live numbers. Re-import ZIP in Workshop, choose Replace graphics or Overlay artwork for each element, then export and share. Live text remains generated by the original renderer. Replace graphics freezes procedural lines; overlay mode retains them. Theme files are data only. Integration into Studio is a separate step.';
+async function pack(template){const files={},manifest={format:'fpv-overlay-workshop',version:1,template:'f16',name:template?'F16 template':ui('name').value.trim()||'Unnamed theme',author:template?'':ui('author').value.trim(),kind:template?'template':'theme',elements:{landscape:{},portrait:{}}};for(const format of Object.keys(dims)){for(const id of ids){const edit=edits[format][id];if(!template&&!edit)continue;const ref=getRef(format,id);manifest.elements[format][id]={rect:ref.rect,bounds:ref.bounds,mode:template?'replace':edit.mode};files[format+'/'+id+'.png']=template?await png(cropReference(format,id,true)):edit.blob}
+ if(template){const guide=document.createElement('canvas');[guide.width,guide.height]=dims[format];frame(guide,format,refTime,null,'all',true);files['reference-'+format+'.png']=await png(guide)}}files['theme.json']=txt(JSON.stringify(manifest,null,2));files['README.txt']=txt(instructions);return makeZip(files)}
+async function busy(label,fn){for(const id of ['template','import','export'])ui(id).disabled=true;status(label);try{await fn()}catch(e){status('Error: '+e.message)}finally{for(const id of ['template','import','export'])ui(id).disabled=false}}
+ui('template').onclick=()=>busy('Creating template (62 artwork PNGs)…',async()=>{download(await pack(true),'F16-theme-template.zip');status('Template downloaded')});
+ui('export').onclick=()=>busy('Building theme ZIP…',async()=>{download(await pack(false),'FPV-community-theme.zip');status('Theme exported')});
+ui('import').onclick=()=>ui('zipFile').click();
+ui('zipFile').onchange=e=>{const file=e.target.files[0];e.target.value='';if(!file)return;busy('Importing theme…',async()=>{const zip=await readZip(file),json=zip.get('theme.json');if(!json)throw Error('Missing theme.json');const m=JSON.parse(await json.text());if(m.format!=='fpv-overlay-workshop'||m.version!==1||m.template!=='f16')throw Error('Not a Workshop theme');const next={landscape:{},portrait:{}};try{for(const format of Object.keys(dims)){for(const id of ids){const v=m.elements?.[format]?.[id],blob=zip.get(format+'/'+id+'.png');if(!v||!blob)continue;const img=await decodePNG(blob);next[format][id]={...img,mode:v.mode==='overlay'?'overlay':'replace'};getRef(format,id)}}}catch(err){for(const group of Object.values(next))for(const x of Object.values(group))URL.revokeObjectURL(x.url);throw err}for(const format of Object.keys(dims)){for(const old of Object.values(edits[format]))URL.revokeObjectURL(old.url);edits[format]=next[format]}ui('name').value=String(m.name||'Imported theme').slice(0,80);ui('author').value=String(m.author||'').slice(0,80);refreshSelected();status('Theme imported · '+Object.values(next).reduce((n,x)=>n+Object.keys(x).length,0)+' custom elements')})};
+let previous=performance.now(),lastDraw=0;
+function loop(now){if(playing)t+=(now-previous)/1000;previous=now;if(now-lastDraw>40){frame(canvas,currentFormat,t+refTime);lastDraw=now}requestAnimationFrame(loop)}
+setFormat('landscape');requestAnimationFrame(loop);
+</script></body></html>
