@@ -305,16 +305,22 @@ function frame(target,format,at,only=null,layer='all',original=false){
  finally{forced=null;captureMode='all';originalOnly=false;ctx=old}
 }
 function cropReference(format,id,art=false){
- const [w,h]=dims[format];captureCanvas.width=w;captureCanvas.height=h;
- frame(captureCanvas,format,refTime,id,'all');
- const b={...actualBounds[id]};if(!Number.isFinite(b.x))throw Error('Missing reference '+id);
- const cc=captureCanvas.getContext('2d'),pixels=cc.getImageData(0,0,w,h).data;
- let l=Math.floor(b.x),r=Math.ceil(b.x+b.w),top=Math.floor(b.y),bottom=Math.ceil(b.y+b.h);
- for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(pixels[(y*w+x)*4+3]){l=Math.min(l,x);r=Math.max(r,x+1);top=Math.min(top,y);bottom=Math.max(bottom,y+1)}
- l=Math.max(0,l-5);top=Math.max(0,top-5);r=Math.min(w,r+5);bottom=Math.min(h,bottom+5);
- const rect={x:l,y:top,w:Math.max(1,r-l),h:Math.max(1,bottom-top)};
- refs[format][id]={bounds:b,rect};if(art)frame(captureCanvas,format,refTime,id,'art');
- const out=document.createElement('canvas');out.width=rect.w;out.height=rect.h;out.getContext('2d').drawImage(captureCanvas,l,top,rect.w,rect.h,0,0,rect.w,rect.h);return out;
+ const [w,h]=dims[format];if(captureCanvas.width!==w||captureCanvas.height!==h){captureCanvas.width=w;captureCanvas.height=h}
+ let ref=refs[format][id];
+ if(!ref){
+  frame(captureCanvas,format,refTime,id,'all');
+  const b={...actualBounds[id]};if(!Number.isFinite(b.x))throw Error('Missing reference '+id);
+  // Instrument bounds come from the original renderer. Scan only a padded region
+  // for antialiasing and overhanging text, not the entire 2 MP frame.
+  const pad=100,x0=Math.max(0,Math.floor(b.x)-pad),y0=Math.max(0,Math.floor(b.y)-pad),x1=Math.min(w,Math.ceil(b.x+b.w)+pad),y1=Math.min(h,Math.ceil(b.y+b.h)+pad);
+  const sw=x1-x0,sh=y1-y0,pixels=captureCanvas.getContext('2d').getImageData(x0,y0,sw,sh).data;
+  let l=Math.floor(b.x),r=Math.ceil(b.x+b.w),top=Math.floor(b.y),bottom=Math.ceil(b.y+b.h);
+  for(let y=0;y<sh;y++)for(let x=0;x<sw;x++)if(pixels[(y*sw+x)*4+3]){l=Math.min(l,x+x0);r=Math.max(r,x+x0+1);top=Math.min(top,y+y0);bottom=Math.max(bottom,y+y0+1)}
+  l=Math.max(0,l-5);top=Math.max(0,top-5);r=Math.min(w,r+5);bottom=Math.min(h,bottom+5);
+  ref=refs[format][id]={bounds:b,rect:{x:l,y:top,w:Math.max(1,r-l),h:Math.max(1,bottom-top)}};
+  if(art)frame(captureCanvas,format,refTime,id,'art');
+ }else frame(captureCanvas,format,refTime,id,art?'art':'all');
+ const rect=ref.rect,out=document.createElement('canvas');out.width=rect.w;out.height=rect.h;out.getContext('2d').drawImage(captureCanvas,rect.x,rect.y,rect.w,rect.h,0,0,rect.w,rect.h);return out;
 }
 function getRef(format,id){if(!refs[format][id])cropReference(format,id);return refs[format][id]}
 function download(blob,name){const a=document.createElement('a');const url=URL.createObjectURL(blob);a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),30000)}
@@ -343,14 +349,14 @@ async function makeZip(files){const body=[],central=[];let offset=0,cs=0;for(con
 async function readZip(blob){if(blob.size>100*1024*1024)throw Error('ZIP exceeds 100 MB');const a=new Uint8Array(await blob.arrayBuffer()),d=new DataView(a.buffer),u16=i=>d.getUint16(i,true),u32=i=>d.getUint32(i,true);let end=a.length-22;while(end>=Math.max(0,a.length-65557)&&u32(end)!==0x06054b50)end--;if(end<0||u32(end)!==0x06054b50)throw Error('Invalid ZIP');const count=u16(end+10);if(count>200)throw Error('Too many files');let p=u32(end+16),total=0;const out=new Map();for(let i=0;i<count;i++){if(u32(p)!==0x02014b50)throw Error('Invalid ZIP directory');const flags=u16(p+8),method=u16(p+10),crc=u32(p+16),size=u32(p+20),raw=u32(p+24),nl=u16(p+28),extra=u16(p+30),comment=u16(p+32),off=u32(p+42),name=dec.decode(a.slice(p+46,p+46+nl));p+=46+nl+extra+comment;if(!/^(theme\.json|(?:landscape|portrait)\/[a-z]+\.png)$/.test(name))continue;if(out.has(name)||(flags&1)||raw>12*1024*1024||(total+=raw)>100*1024*1024)throw Error('Unsupported ZIP entry');if(u32(off)!==0x04034b50)throw Error('Invalid ZIP entry');const start=off+30+u16(off+26)+u16(off+28);if(start+size>a.length)throw Error('Truncated ZIP entry');let bytes=a.slice(start,start+size);if(method===8){const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();const chunks=[];let len=0;for(;;){const {done,value}=await reader.read();if(done)break;len+=value.length;if(len>raw){await reader.cancel();throw Error('ZIP entry exceeded declared size')}chunks.push(value)}bytes=new Uint8Array(len);let pos=0;for(const c of chunks){bytes.set(c,pos);pos+=c.length}}else if(method!==0)throw Error('Unsupported ZIP compression');if(bytes.length!==raw||crc32(bytes)!==crc)throw Error('ZIP integrity check failed');out.set(name,new Blob([bytes]))}return out}
 const txt=s=>new Blob([s],{type:'text/plain'});
 const instructions='F16 Theme Workshop v1\n\nEdit the PNGs in landscape/ and portrait/; keep the same pixel size and transparent background. PNGs exclude live text (text-only elements start blank). Reference guides include example telemetry, not editable live numbers. Re-import ZIP in Workshop, choose Replace graphics or Overlay artwork for each element, then export and share. Live text remains generated by the original renderer. Replace graphics freezes procedural lines; overlay mode retains them. Theme files are data only. Integration into Studio is a separate step.';
-async function pack(template){const files={},manifest={format:'fpv-overlay-workshop',version:1,template:'f16',name:template?'F16 template':ui('name').value.trim()||'Unnamed theme',author:template?'':ui('author').value.trim(),kind:template?'template':'theme',elements:{landscape:{},portrait:{}}};for(const format of Object.keys(dims)){for(const id of ids){const edit=edits[format][id];if(!template&&!edit)continue;const ref=getRef(format,id);manifest.elements[format][id]={rect:ref.rect,bounds:ref.bounds,mode:template?'replace':edit.mode};files[format+'/'+id+'.png']=template?await png(cropReference(format,id,true)):edit.blob}
- if(template){const guide=document.createElement('canvas');[guide.width,guide.height]=dims[format];frame(guide,format,refTime,null,'all',true);files['reference-'+format+'.png']=await png(guide)}}files['theme.json']=txt(JSON.stringify(manifest,null,2));files['README.txt']=txt(instructions);return makeZip(files)}
+async function pack(template){const files={},manifest={format:'fpv-overlay-workshop',version:1,template:'f16',name:template?'F16 template':ui('name').value.trim()||'Unnamed theme',author:template?'':ui('author').value.trim(),kind:template?'template':'theme',elements:{landscape:{},portrait:{}}};for(const format of Object.keys(dims)){for(const id of ids){const edit=edits[format][id];if(!template&&!edit)continue;const artwork=template?cropReference(format,id,true):null;const ref=getRef(format,id);manifest.elements[format][id]={rect:ref.rect,bounds:ref.bounds,mode:template?'replace':edit.mode};files[format+'/'+id+'.png']=template?await png(artwork):edit.blob}
+ if(template){status('Generated '+format+' artwork…');const guide=document.createElement('canvas');[guide.width,guide.height]=dims[format];frame(guide,format,refTime,null,'all',true);files['reference-'+format+'.png']=await png(guide)}}files['theme.json']=txt(JSON.stringify(manifest,null,2));files['README.txt']=txt(instructions);return makeZip(files)}
 async function busy(label,fn){for(const id of ['template','import','export'])ui(id).disabled=true;status(label);try{await fn()}catch(e){status('Error: '+e.message)}finally{for(const id of ['template','import','export'])ui(id).disabled=false}}
 ui('template').onclick=()=>busy('Creating template (62 artwork PNGs)…',async()=>{download(await pack(true),'F16-theme-template.zip');status('Template downloaded')});
 ui('export').onclick=()=>busy('Building theme ZIP…',async()=>{download(await pack(false),'FPV-community-theme.zip');status('Theme exported')});
 ui('import').onclick=()=>ui('zipFile').click();
 ui('zipFile').onchange=e=>{const file=e.target.files[0];e.target.value='';if(!file)return;busy('Importing theme…',async()=>{const zip=await readZip(file),json=zip.get('theme.json');if(!json)throw Error('Missing theme.json');const m=JSON.parse(await json.text());if(m.format!=='fpv-overlay-workshop'||m.version!==1||m.template!=='f16')throw Error('Not a Workshop theme');const next={landscape:{},portrait:{}};try{for(const format of Object.keys(dims)){for(const id of ids){const v=m.elements?.[format]?.[id],blob=zip.get(format+'/'+id+'.png');if(!v||!blob)continue;const img=await decodePNG(blob);next[format][id]={...img,mode:v.mode==='overlay'?'overlay':'replace'};getRef(format,id)}}}catch(err){for(const group of Object.values(next))for(const x of Object.values(group))URL.revokeObjectURL(x.url);throw err}for(const format of Object.keys(dims)){for(const old of Object.values(edits[format]))URL.revokeObjectURL(old.url);edits[format]=next[format]}ui('name').value=String(m.name||'Imported theme').slice(0,80);ui('author').value=String(m.author||'').slice(0,80);refreshSelected();status('Theme imported · '+Object.values(next).reduce((n,x)=>n+Object.keys(x).length,0)+' custom elements')})};
 let previous=performance.now(),lastDraw=0;
-function loop(now){if(playing)t+=(now-previous)/1000;previous=now;if(now-lastDraw>40){frame(canvas,currentFormat,t+refTime);lastDraw=now}requestAnimationFrame(loop)}
+function loop(now){if(playing)t+=(now-previous)/1000;previous=now;if(!ui('template').disabled&&now-lastDraw>40){frame(canvas,currentFormat,t+refTime);lastDraw=now}requestAnimationFrame(loop)}
 setFormat('landscape');requestAnimationFrame(loop);
 </script></body></html>
