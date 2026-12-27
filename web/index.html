@@ -131,8 +131,8 @@ body.studio-tour-open{overflow:hidden}
 <button type="button" data-workflow-step="design"><span class="wf-dot">2</span><span>Design</span><span class="wf-stage" id="wf-design-state"></span></button>
 <button type="button" data-workflow-step="sync"><span class="wf-dot">3</span><span>Sync</span><span class="wf-stage" id="wf-sync-state"></span></button>
 <button type="button" data-workflow-step="export"><span class="wf-dot">4</span><span>Export</span><span class="wf-stage" id="wf-export-state"></span></button>
-</nav><a href="./about.html" class="studio-about-link" aria-label="About Overlay Studio">About</a></div></header><div class="layout"><section class="panel"><strong>Source &amp; timing</strong><label>Blackbox log / CSV</label><input id="file" type="file" accept=".csv,.bbl,.bfl"><div class="small" style="margin-top:7px">BBL/BFL decoded locally in your browser. CSV also supported.</div><div id="flightwrap" style="display:none"><label for="flight">Flight in log</label><select id="flight"></select><div id="flightinfo" class="small" style="margin-top:6px"></div></div><div class="two"><div><label>Canvas format</label><select id="canvasformat"><option value="sticks">Stick overlay (original)</option><option value="16:9">16:9 full OSD</option><option value="4:3">4:3 full OSD</option><option value="9:16">9:16 vertical (Shorts / Reels)</option><option value="3:4">3:4 vertical</option></select></div><div><label>Overlay size</label><select id="size"><option value="800x300">800 × 300 (compact)</option><option value="1200x450">1200 × 450</option><option value="1600x600" selected>1600 × 600 (sharp)</option><option value="2400x900">2400 × 900 (ultra)</option><option value="3200x1200">3200 × 1200 (max)</option><option value="640x240">640 × 240</option></select></div><div><label>FPS</label><select id="fps"><option>60</option><option>30</option><option>50</option><option>25</option><option>24</option></select></div></div><div class="two"><div><label>Lead-in (seconds) · adds time before log</label><input id="lead" type="number" min="0" max="30" step=".1" value="0"></div><div><label>Lead-out (seconds) · adds time after log</label><input id="tail" type="number" min="0" max="30" step=".1" value="0"></div></div><div class="small" style="margin-top:9px">Lead-in adds time <strong>before</strong> the first logged stick movement. Lead-out adds time <strong>after</strong> the last movement. Both extend the exported video's duration; the sticks hold their first/last logged positions during these periods.</div><details class="advanced" id="betaPanel" open><summary>Visual themes &amp; HUD</summary><input id="betaenabled" type="checkbox" checked hidden><div id="betacontrols"><label>Layout preset</label><select id="betapreset"><option value="stickoverlay" selected>Stick Overlay</option><option value="classic">OSD</option><option value="full">Full Details</option></select><details class="element-custom" id="presetmanager" style="margin-top:14px"><summary>My presets · Save / Import / Export</summary><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><select id="userpresets" style="grid-column:1/-1"><option value="">Select saved preset…</option></select><button id="saveuserpreset" type="button">Save current</button><button id="loaduserpreset" type="button">Load selected</button><button id="exportuserpreset" type="button">Export selected</button><button id="exportcurrentpreset" type="button">Export current</button><button id="importuserpreset" type="button">Import JSON…</button><button id="deleteuserpreset" type="button">Delete selected</button><input type="file" id="importpresetfile" accept=".json,application/json" hidden style="display:none"></div><div class="small" style="margin-top:8px">Presets are saved locally in this browser. Export a JSON file to back them up, transfer them, or send a finished theme/layout for inclusion in the app. No flight log data is included.</div></details><label>Colour theme</label><select id="betatheme"><option value="classic" selected>Clean White</option><option value="cyan">Neon Sci-Fi</option><option value="green">Military Green · F-16 HUD</option><option value="sunsetcinema">Sunset — Cinematic</option><option value="sunset">Sunset — Synthwave</option><option value="violet">Cyberpunk Violet</option><option value="amber">Retro Amber</option><option value="ice">Ice Blue</option><option value="custom">Custom Theme · My Artwork</option></select><div class="small">Themes control appearance; layout presets only determine initial elements. Missing telemetry is hidden automatically when a log loads.</div>
-<label>Workshop theme (F-16 HUD)</label><select id="workshopselect"><option value="">Original F-16</option></select><label>Import Theme ZIP</label><input id="workshopzip" type="file" accept=".zip"><div id="workshopstatus" class="small" aria-live="polite"></div><details id="customthemepanel" class="element-custom" style="margin-top:8px" hidden><summary>Create / manage custom theme</summary>
+</nav><a href="./about.html" class="studio-about-link" aria-label="About Overlay Studio">About</a></div></header><div class="layout"><section class="panel"><strong>Source &amp; timing</strong><label>Blackbox log / CSV</label><input id="file" type="file" accept=".csv,.bbl,.bfl"><div class="small" style="margin-top:7px">BBL/BFL decoded locally in your browser. CSV also supported.</div><div id="flightwrap" style="display:none"><label for="flight">Flight in log</label><select id="flight"></select><div id="flightinfo" class="small" style="margin-top:6px"></div></div><div class="two"><div><label>Canvas format</label><select id="canvasformat"><option value="sticks">Stick overlay (original)</option><option value="16:9">16:9 full OSD</option><option value="4:3">4:3 full OSD</option><option value="9:16">9:16 vertical (Shorts / Reels)</option><option value="3:4">3:4 vertical</option></select></div><div><label>Overlay size</label><select id="size"><option value="800x300">800 × 300 (compact)</option><option value="1200x450">1200 × 450</option><option value="1600x600" selected>1600 × 600 (sharp)</option><option value="2400x900">2400 × 900 (ultra)</option><option value="3200x1200">3200 × 1200 (max)</option><option value="640x240">640 × 240</option></select></div><div><label>FPS</label><select id="fps"><option>60</option><option>30</option><option>50</option><option>25</option><option>24</option></select></div></div><div class="two"><div><label>Lead-in (seconds) · adds time before log</label><input id="lead" type="number" min="0" max="30" step=".1" value="0"></div><div><label>Lead-out (seconds) · adds time after log</label><input id="tail" type="number" min="0" max="30" step=".1" value="0"></div></div><div class="small" style="margin-top:9px">Lead-in adds time <strong>before</strong> the first logged stick movement. Lead-out adds time <strong>after</strong> the last movement. Both extend the exported video's duration; the sticks hold their first/last logged positions during these periods.</div><details class="advanced" id="betaPanel" open><summary>Visual themes &amp; HUD</summary><input id="betaenabled" type="checkbox" checked hidden><div id="betacontrols"><label>Layout preset</label><select id="betapreset"><option value="stickoverlay" selected>Stick Overlay</option><option value="classic">OSD</option><option value="full">Full Details</option></select><details class="element-custom" id="presetmanager" style="margin-top:14px"><summary>My presets · Save / Import / Export</summary><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><select id="userpresets" style="grid-column:1/-1"><option value="">Select saved preset…</option></select><button id="saveuserpreset" type="button">Save current</button><button id="loaduserpreset" type="button">Load selected</button><button id="exportuserpreset" type="button">Export selected</button><button id="exportcurrentpreset" type="button">Export current</button><button id="importuserpreset" type="button">Import JSON…</button><button id="deleteuserpreset" type="button">Delete selected</button><input type="file" id="importpresetfile" accept=".json,application/json" hidden style="display:none"></div><div class="small" style="margin-top:8px">Presets are saved locally in this browser. Export a JSON file to back them up, transfer them, or send a finished theme/layout for inclusion in the app. No flight log data is included.</div></details><label>Colour theme</label><select id="betatheme"><option value="classic" selected>Clean White</option><option value="cyan">Neon Sci-Fi</option><option value="green">Military Green · F-16 HUD</option><option value="sq-spitfire-mk-v" disabled>SQ · Spitfire Mk V</option><option value="sunsetcinema">Sunset — Cinematic</option><option value="sunset">Sunset — Synthwave</option><option value="violet">Cyberpunk Violet</option><option value="amber">Retro Amber</option><option value="ice">Ice Blue</option><option value="custom">Custom Theme · My Artwork</option></select><div class="small">Themes control appearance; layout presets only determine initial elements. Missing telemetry is hidden automatically when a log loads.</div>
+<div id="workshopcontrols"><label>Workshop theme (F-16 HUD)</label><select id="workshopselect"><option value="">Original F-16</option></select><label>Import Theme ZIP</label><input id="workshopzip" type="file" accept=".zip"><div id="workshopstatus" class="small" aria-live="polite"></div></div><details id="customthemepanel" class="element-custom" style="margin-top:8px" hidden><summary>Create / manage custom theme</summary>
 <div class="small" style="margin:8px 0">Upload transparent PNG or WebP artwork as your HUD graphics. Choose custom theme colours below, adjust the image and save it as a reusable theme. Artwork stays in your browser unless you export the theme.</div>
 <label>Custom artwork (PNG / WebP)</label><input id="customthemefile" type="file" accept=".png,.webp,image/png,image/webp">
 <div class="two"><div><label>Artwork width (%)</label><input id="customthemewidth" type="range" min="10" max="200" value="100"></div><div><label>Artwork opacity (%)</label><input id="customthemeopacity" type="range" min="0" max="100" value="100"></div></div>
@@ -225,6 +225,18 @@ import {matchDjiMotion} from './dji-motion-match.js';
 import {matchGoProMotion} from './gopro-motion-match.js?v=1.0.1';
 'use strict';
 const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d');
+const sqId='sq-spitfire-mk-v';
+const isSpitfire=()=>$('betatheme').value===sqId;
+const flightHUD=(theme=$('betatheme').value)=>theme==='green'||theme===sqId;
+let drawSpitfireInstrument;
+try{
+ const {loadSpitfire}=await import('./themes/sq-spitfire-mk-v/index.js');
+ drawSpitfireInstrument=await loadSpitfire();
+ $('betatheme').querySelector('[value="'+sqId+'"]').disabled=false;
+}catch(err){
+ $('betatheme').querySelector('[value="'+sqId+'"]').textContent+=' (artwork unavailable)';
+ console.error('SQ Spitfire artwork unavailable',err);
+}
 let telemetryRows=[],telemetryNames=[],telemetryWidgets=[],stickLayout=[{x:.25,y:.5,scale:1,visible:true},{x:.75,y:.5,scale:1,visible:true}],samples=[],duration=0,time=0,playing=false,last=0,recording=false,binaryMode=false,binaryBuffer=null,flightCount=0,demoMode=false,exportTarget="both";const artwork={pointer:null,trail:null,background:null,cross:null};
 // SQ Easter egg: baked-in faces, independent of uploaded custom artwork.
 const sqFaces={happy:new Image(),shocked:new Image()};
@@ -1011,6 +1023,26 @@ let selectedOverlay=null,overlayHandleDrag=null;
 const f16PartNames={"heading":"Heading scale","steering":"Home steering cue","bank":"Bank angle","ladder":"Pitch ladder","datum":"Aircraft datum","fpm":"Flight path marker","speed":"Speed tape","gpsspeed":"GPS speed","airspeed":"Airspeed","alt":"Altitude tape","vertical":"Vertical speed","verticaltrend":"Climb / descent cue","throttle":"Throttle","g":"G load","peak":"Peak G","aoa":"Angle of attack","mach":"Mach","radar":"Range / radar altitude","radarstatus":"Radar status","lq":"RX link quality","vtx":"VTX bitrate","sats":"Satellites","mode":"Flight mode","waypoint":"Waypoint","home":"Home distance","trip":"Trip distance","homearrow":"Home bearing","cell":"Cell voltage","amps":"Current","powergraph":"Voltage graph","route":"GPS trail"};
 const f16HitBounds=new Map();
 let f16Layout={},f16Drag=null,f16AccCalibration=null,f16PeakCache=null;
+// Only the active HUD's layout is serialised by captureUserPreset. Preserve the
+// original instruments in memory when entering SQ and restore them on exit.
+const instrumentStates=new Map();
+let editingHud=null;
+function switchInstrumentSet(next){
+ const key=flightHUD(next)?next:null;
+ if(key===editingHud)return false;
+ const controls=[...document.querySelectorAll('#f16hudextras input,#f16hudextras select,#hudtop,#hudcentre,#hudsides,#hudbottom')];
+ const values=controls.map(el=>el.type==='checkbox'?el.checked:el.value);
+ if(editingHud)instrumentStates.set(editingHud,{layout:f16Layout,values});
+ const state=instrumentStates.get(key);
+ f16Layout=state?.layout||{};
+ controls.forEach((el,i)=>{
+  if(el.type==='checkbox')el.checked=state?.values[i]??el.defaultChecked;
+  else el.value=state?.values[i]??(el.tagName==='SELECT'?el.options[0].value:el.defaultValue);
+ });
+ editingHud=key;
+ f16Drag=null;f16HitBounds.clear();selectedOverlay=null;hoveredOverlay=null;
+ return !!key;
+}
 function f16PartVisible(id){return $('f16show-'+id)?.checked!==false}
 function f16PartSettings(id){const format=$('canvasformat').value;return ((f16Layout[format]??={})[id]??={dx:0,dy:0,scale:1})}
 function f16RawPointer(e){const r=canvas.getBoundingClientRect();return [(e.clientX-r.left)/Math.max(1,r.width),(e.clientY-r.top)/Math.max(1,r.height)]}
@@ -1769,6 +1801,10 @@ function captureUserPreset(){
 }
 function applyUserPreset(p,name){
  if(!p||typeof p!=='object')return;
+ if(p.controls?.betatheme===sqId&&!drawSpitfireInstrument){
+  $('status').textContent='Spitfire artwork is unavailable. Reload Studio before restoring this preset.';return;
+ }
+ switchInstrumentSet(p.controls?.betatheme??$('betatheme').value);
  // The size dropdown depends on canvas format. Rebuild it BEFORE restoring
  // the saved resolution, even when importing into a fresh Stick Cam page.
  const savedFormat=p.controls?.canvasformat;
@@ -1784,6 +1820,8 @@ function applyUserPreset(p,name){
   if(el.type==='checkbox')el.checked=!!v;else el.value=v;
  }
  syncExportSticksVisibility();
+ syncPortraitGraphicPartsUI();
+ workshopActive=workshopThemes.get($('workshopselect').value)||null;
  if(p.controls?.betatheme==='custom'&&p.customTheme)applyCustomTheme(p.customTheme);
  $('customthemepanel').hidden=$('betatheme').value!=='custom';
  if(p.sticks?.length===2)stickLayout=p.sticks.map(x=>({...x,pointerScale:Number.isFinite(x.pointerScale)?x.pointerScale:1}));
@@ -3086,13 +3124,14 @@ document.addEventListener('click',e=>{
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeHeadingHelp()});
 mobileHelpLayout.addEventListener('change',()=>{closeHeadingHelp()});
 // Experimental presentation features. All controls are opt-in.
-const betaColours={classic:'#eaf7ff',cyan:'#52f2ec',amber:'#ffbc66',ice:'#82bfff',green:'#74ff9e',sunset:'#ff8a9b',violet:'#c8a0ff'};
+const betaColours={classic:'#eaf7ff',cyan:'#52f2ec',amber:'#ffbc66',ice:'#82bfff',green:'#74ff9e',[sqId]:'#86ffb5',sunset:'#ff8a9b',violet:'#c8a0ff'};
 const betaPalettes={
  custom:['#f1f6ff','#ffffff','#ffb86c','#92dcea'],
  classic:['#ffffff','#ffffff','#ffffff','#ffffff'],
  cyan:['#52f2ec','#f5ffff','#ffb86c','#9a9cff'],
  amber:['#ffbc66','#fff1c4','#ef735c','#77c4c9'],
  ice:['#82bfff','#f0f8ff','#5be6df','#e2a2ff'],
+ [sqId]:['#86ffb5','#fff4cf','#ffc258','#83dec8'],
  green:['#74ff9e','#e0ffe8','#ffcf65','#5ad9ce'],
  sunset:['#ff6cae','#ffe1a1','#5cf4ed','#ff9b56'],
  sunsetcinema:['#ffbd8b','#fff1d4','#ff826b','#f5ce9a'],
@@ -3404,12 +3443,13 @@ function betaDemoOsd(w,h){
 function betaActive(){return $('betaenabled').checked}
 // Reset only the graphics-related settings when selecting a new theme.
 // Existing per-theme presets can apply their own defaults afterwards.
-function resetGraphicsControlsForTheme(){
+function resetGraphicsControlsForTheme(keepInstrumentGroups=false){
  const ids=['hudmotion','hudtop','hudcentre','hudsides','hudbottom','f16link','f16nav','f16power','f16route',
  'hudpartframe','hudpartcentre','hudpartgrid','hudpartaccents','hudlocklayers',
  'hudopacity','hudmotionsource','hudattitudesmoothing','hudsticksmoothing',
  'hudmoveelements','hudmotionstrength','betaglow','hudlinktelemetry'];
  for(const id of ids){
+  if(keepInstrumentGroups&&['hudtop','hudcentre','hudsides','hudbottom','f16link','f16nav','f16power','f16route'].includes(id))continue;
   const el=$(id);
   if(!el)continue;
   if(el.type==='checkbox')el.checked=el.defaultChecked;
@@ -3420,8 +3460,15 @@ function resetGraphicsControlsForTheme(){
  }
 }
 function applyBetaTheme(){
- resetGraphicsControlsForTheme();
  const theme=$('betatheme').value;
+ const enteringHud=switchInstrumentSet(theme);
+ resetGraphicsControlsForTheme(enteringHud);
+ if(isSpitfire()&&$('canvasformat').value==='sticks'){
+  const sticks=stickLayout;
+  $('canvasformat').value='16:9';$('canvasformat').dispatchEvent(new Event('change'));
+  stickLayout.forEach((stick,i)=>{stick.visible=sticks[i].visible;stick.pointerScale=sticks[i].pointerScale});
+  syncStickControls();
+ }
  $('customthemepanel').hidden=theme!=='custom';
  // Selecting a designed HUD theme should activate its artwork; the user can
  // still turn graphics off manually afterwards.
@@ -3480,7 +3527,7 @@ $('canvasformat').addEventListener('change',()=>{
  stickLayout.forEach((stick,i)=>{stick.x=compact?(i===0?.25:.75):(i===0?.39:.61);stick.y=compact?.5:.83;stick.scale=compact?1:.72});
  // Canvas dimensions change the full stick overlays; do not overwrite pointer-only size controls.
  syncStickControls();
- if(['9:16','3:4'].includes($('canvasformat').value))applyPortraitPresetLayout();
+ if(isSpitfire()||['9:16','3:4'].includes($('canvasformat').value))applyPortraitPresetLayout();
  update();
 });
 $('betacurve').addEventListener('input',update);
@@ -3670,7 +3717,9 @@ function captureCustomTheme(){
 }
 function applyCustomTheme(theme){
  if(!theme||typeof theme!=='object')return;
+ switchInstrumentSet('custom');
  $('betatheme').value='custom';$('customthemepanel').hidden=false;
+ syncPortraitGraphicPartsUI();
  for(const id of customThemeControlIds){
   const el=$(id),value=theme.controls?.[id];
   if(!el||value===undefined)continue;
@@ -3928,7 +3977,7 @@ function f16Power(fields,at){
  return {cell:voltage!==null&&cells>0?voltage/cells:null,cells,scale,amps:a!==null&&ampFactor!==null?a*ampFactor:null};
 }
 function f16IntegratedWidget(item){
- if(!betaActive()||!$('betagraphics').checked||$('betatheme').value!=='green'||$('canvasformat').value==='sticks')return false;
+ if(!betaActive()||!$('betagraphics').checked||!flightHUD()||$('canvasformat').value==='sticks')return false;
  const n=f16Norm(item.name);
  if($('hudsides').checked&&item===f16Fields().airspeed)return true;
  if($('hudsides').checked&&/^(gpsspeed|gpsgroundspeed|groundspeed|gpsvelocity|gpsvel|gspd|gpsspeedcmps|gpsspeedmps|gpsaltitude|gpsalt|gpsaltitudem|baroaltitude|baroalt|altitude|height)$/.test(n)){
@@ -4005,7 +4054,10 @@ function drawF16Hud(w,h,t,p,accent,opacity,portrait){
    const xs=points.map(v=>v[0]),ys=points.map(v=>v[1]),minX=Math.min(...xs),minY=Math.min(...ys);
    f16HitBounds.set(id,{x:minX,y:minY,w:Math.max(...xs)-minX,h:Math.max(...ys)-minY,unitX:w*Math.hypot(parent.a,parent.b),unitY:h*Math.hypot(parent.c,parent.d)});
   }
-  try{workshopPaint(id,x,y,bw,bh,paint,w,h,portrait)}finally{ctx.restore()}
+  try{
+   if(isSpitfire())drawSpitfireInstrument(ctx,id,x,y,bw,bh,w,h,portrait,opacity,paint);
+   else workshopPaint(id,x,y,bw,bh,paint,w,h,portrait);
+  }finally{ctx.restore()}
  };
  const number=(v,d=0)=>Number.isFinite(v)?v.toFixed(d):null;
  // Top: authentic compact heading scale with a fixed centre index. GPS
@@ -4091,10 +4143,12 @@ function drawF16Hud(w,h,t,p,accent,opacity,portrait){
   const fy=vector?clamp((cy+(pitchDeg-gamma)*pxPerDegree)/h,portrait?.315:.32,portrait?.615:.675):cy/h+.024;
   const radius=Math.max(4,scale*11),rx=radius/w,ry=radius/h;
   part('fpm',.5-rx*3,fy-ry*2.5,rx*6,ry*5.9,()=>{
-  circle(.5,fy,radius);
-  stroke([[.5-rx*2.65,fy],[.5-rx,fy]],1,tick*1.3);
-  stroke([[.5+rx,fy],[.5+rx*2.65,fy]],1,tick*1.3);
-  stroke([[.5,fy-ry],[.5,fy-ry*2.05]],1,tick*1.3);
+  if(!isSpitfire()){
+   circle(.5,fy,radius);
+   stroke([[.5-rx*2.65,fy],[.5-rx,fy]],1,tick*1.3);
+   stroke([[.5+rx,fy],[.5+rx*2.65,fy]],1,tick*1.3);
+   stroke([[.5,fy-ry],[.5,fy-ry*2.05]],1,tick*1.3);
+  }
   text(vector?'VEC':'REF',.5,fy+ry*2.4,10,'center',.8);
   });
  }
@@ -4237,7 +4291,7 @@ function drawPortraitHudGraphics(w,h,t){
  const movement=motion?quadHudMotion(t):{roll:0,pitch:0};
  const intensity=clamp(Number($('hudmotionstrength').value)/100,0,2);
  const motionRoll=movement.roll*intensity,motionPitch=movement.pitch*intensity;
- const rigidHud=theme!=='green'&&$('hudlocklayers').checked;
+ const rigidHud=!flightHUD(theme)&&$('hudlocklayers').checked;
  // Locked means a single whole-artwork movement, as before split graphics.
  if(rigidHud&&(motionRoll||motionPitch)){
   ctx.translate(w*.5,h*.5);
@@ -4245,7 +4299,7 @@ function drawPortraitHudGraphics(w,h,t){
   ctx.translate(motionRoll*w*.007,motionPitch*h*.012);
   ctx.translate(-w*.5,-h*.5);
  }
- if(motion&&theme!=='green'&&theme!=='sunset'&&!['cyan','amber','ice','violet','sunsetcinema'].includes(theme)&&(motionRoll||motionPitch)){
+ if(motion&&!flightHUD(theme)&&theme!=='sunset'&&!['cyan','amber','ice','violet','sunsetcinema'].includes(theme)&&(motionRoll||motionPitch)){
   ctx.translate(w*.5,h*.5);
   ctx.rotate(-motionRoll*.029);
   ctx.translate(motionRoll*w*.007,motionPitch*h*.012);
@@ -4342,8 +4396,8 @@ for(let j=0;j<5;j++){
   }
  
   });
-}else if(theme==='green'){
-  drawF16Hud(w,h,t,p,a,opacity,true);
+}else if(flightHUD(theme)){
+  drawF16Hud(w,h,t,isSpitfire()?$('hudprimary').value:p,a,opacity,true);
  }else if(theme==='amber'){  // amber portrait artwork moves in independent bands.
   const phase=t*(motion?intensity:0);
   const motionPulse=.76+.24*Math.sin(phase*1.8);
@@ -4624,8 +4678,23 @@ for(let j=0;j<3;j++){
 // manually customised layout or a saved preset behind the user's back.
 function applyPortraitPresetLayout(){
  const format=$('canvasformat').value;
- if(!['9:16','3:4'].includes(format)||$('betapreset').value==='custom')return;
  const preset=$('betapreset').value;
+ if(preset==='custom')return;
+ if(isSpitfire()&&['16:9','4:3'].includes(format)){
+  // Keep the optional visualiser inside the empty corner below the route.
+  if(preset==='full'&&$('quadshow').checked){
+   Object.assign(quadLayout,{x:.091,y:format==='4:3'?.82:.85,scale:.36});
+   $('quadscale').value='36';
+  }
+  for(const stick of stickLayout){
+   // The flight-mode plate sits immediately above the standard pair of sticks.
+   if(stick.scale===.72&&stick.y===.83){
+    stick.y=.858;stick.scale=format==='4:3'?.55:.63;
+   }
+  }
+  return;
+ }
+ if(!['9:16','3:4'].includes(format))return;
  // A separate composition for the built-in portrait presets: real canvas
  // coordinates are used, so preview and exported video match exactly.
  for(let i=0;i<2;i++){
@@ -4633,9 +4702,14 @@ function applyPortraitPresetLayout(){
   stick.x=i===0?.27:.73;
   stick.y=preset==='stickoverlay'?.82:.79;
   stick.scale=format==='9:16'?1.48:1.34;
+  if(isSpitfire()){
+   // Clear the nav readout above and the separate route and power panels below.
+   stick.y=.762;
+   stick.scale=format==='9:16'?.80:.60;
+  }
  }
  if(preset==='stickoverlay')return;
- const military=$('betatheme').value==='green'&&$('betagraphics').checked;
+ const military=flightHUD()&&$('betagraphics').checked;
  const enabled=telemetryWidgets.filter(item=>item.check.checked&&(!military||!f16IntegratedWidget(item)));
  const rows=Math.max(1,Math.ceil(enabled.length/2));
  const top=military?.085:.105,bottom=military?.145:.55,step=rows<=1?0:Math.min(military?.028:.098,(bottom-top)/(rows-1));
@@ -4650,7 +4724,7 @@ function applyPortraitPresetLayout(){
  });
  if($('quadshow').checked){
   quadLayout.x=.5;quadLayout.y=military?.755:.615;
-  quadLayout.scale=military?.64:format==='9:16'?1.1:.98;
+  quadLayout.scale=isSpitfire()?.52:military?.64:format==='9:16'?1.1:.98;
   $('quadscale').value=Math.round(quadLayout.scale*100);
  }
  // Only layout built-ins are rearranged: saved/custom user layouts are not.
@@ -4681,7 +4755,7 @@ function drawBetaGraphics(w,h,t=0){
  const movement=motion?quadHudMotion(t):{roll:0,pitch:0};
  const intensity=clamp(Number($('hudmotionstrength').value)/100,0,2);
  const motionRoll=movement.roll*intensity,motionPitch=movement.pitch*intensity;
- const rigidHud=theme!=='green'&&$('hudlocklayers').checked;
+ const rigidHud=!flightHUD(theme)&&$('hudlocklayers').checked;
  // HUD motion only affects artwork attitude, never the live telemetry clock.
  const opacity=Number($('hudopacity').value)/100;
  ctx.save();
@@ -4704,7 +4778,7 @@ function drawBetaGraphics(w,h,t=0){
  // Military Green shows complete instrument groups (not clipped fragments).
  // A single original-style movement applies to the ENTIRE artwork in locked mode.
  // Individual layer transforms below are disabled while this is active.
- if(motion&&theme!=='green'&&(rigidHud||!['cyan','amber','ice','violet','sunset','sunsetcinema'].includes(theme))&&(motionRoll||motionPitch)){
+ if(motion&&!flightHUD(theme)&&(rigidHud||!['cyan','amber','ice','violet','sunset','sunsetcinema'].includes(theme))&&(motionRoll||motionPitch)){
   ctx.translate(cx,cy);
   ctx.rotate(-motionRoll*.029);
   ctx.translate(motionRoll*w*.007,motionPitch*h*.012);
@@ -4956,7 +5030,7 @@ function drawBetaGraphics(w,h,t=0){
   }
   });
   ctx.restore();
- }else if(theme==='green'){
+ }else if(flightHUD(theme)){
   drawF16Hud(w,h,t,p,a,opacity,false);
  }else if(theme==='sunsetcinema'){
   // Sunset Cinematic Horizon: no Military Green boxes or instrument tapes.
@@ -5674,7 +5748,7 @@ let windowStickCurve=null,windowQuadCurve=null;
 })();
 
 // Element-level customisation keeps the main menus compact.
-const themeHudDefaults={classic:100,cyan:100,amber:100,ice:100,green:100,sunset:100,violet:100};
+const themeHudDefaults={classic:100,cyan:100,amber:100,ice:100,green:100,[sqId]:100,sunset:100,violet:100};
 function syncThemeElementControls(){
  const [primary,secondary,accent]=betaPalette();
  $('hudprimary').value=primary;$('hudaccent').value=accent;
@@ -5701,7 +5775,10 @@ function syncPortraitGraphicPartsUI(){
  const parts=$('portrait-graphic-parts'),legacy=$('legacy-graphic-regions');
  if(parts)parts.hidden=!split;
  if(legacy)legacy.hidden=split;
- const f16=$('f16hudextras');if(f16)f16.hidden=theme!=='green';
+ const f16=$('f16hudextras');
+ f16.hidden=!flightHUD(theme);
+ f16.querySelector('summary').textContent=isSpitfire()?'Spitfire HUD telemetry':'F-16 HUD telemetry';
+ $('workshopcontrols').hidden=isSpitfire();
  $('f16smoothvalue').textContent=$('f16smoothing').value+'%';
 }
 for(const id of ['hudpartframe','hudpartcentre','hudpartgrid','hudpartaccents','hudlocklayers'])$(id).addEventListener('change',update);
