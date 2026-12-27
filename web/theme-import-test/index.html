@@ -132,7 +132,7 @@ body.studio-tour-open{overflow:hidden}
 <button type="button" data-workflow-step="sync"><span class="wf-dot">3</span><span>Sync</span><span class="wf-stage" id="wf-sync-state"></span></button>
 <button type="button" data-workflow-step="export"><span class="wf-dot">4</span><span>Export</span><span class="wf-stage" id="wf-export-state"></span></button>
 </nav><a href="./about.html" class="studio-about-link" aria-label="About Overlay Studio">About</a></div></header><div class="layout"><section class="panel"><strong>Source &amp; timing</strong><label>Blackbox log / CSV</label><input id="file" type="file" accept=".csv,.bbl,.bfl"><div class="small" style="margin-top:7px">BBL/BFL decoded locally in your browser. CSV also supported.</div><div id="flightwrap" style="display:none"><label for="flight">Flight in log</label><select id="flight"></select><div id="flightinfo" class="small" style="margin-top:6px"></div></div><div class="two"><div><label>Canvas format</label><select id="canvasformat"><option value="sticks">Stick overlay (original)</option><option value="16:9">16:9 full OSD</option><option value="4:3">4:3 full OSD</option><option value="9:16">9:16 vertical (Shorts / Reels)</option><option value="3:4">3:4 vertical</option></select></div><div><label>Overlay size</label><select id="size"><option value="800x300">800 × 300 (compact)</option><option value="1200x450">1200 × 450</option><option value="1600x600" selected>1600 × 600 (sharp)</option><option value="2400x900">2400 × 900 (ultra)</option><option value="3200x1200">3200 × 1200 (max)</option><option value="640x240">640 × 240</option></select></div><div><label>FPS</label><select id="fps"><option>60</option><option>30</option><option>50</option><option>25</option><option>24</option></select></div></div><div class="two"><div><label>Lead-in (seconds) · adds time before log</label><input id="lead" type="number" min="0" max="30" step=".1" value="0"></div><div><label>Lead-out (seconds) · adds time after log</label><input id="tail" type="number" min="0" max="30" step=".1" value="0"></div></div><div class="small" style="margin-top:9px">Lead-in adds time <strong>before</strong> the first logged stick movement. Lead-out adds time <strong>after</strong> the last movement. Both extend the exported video's duration; the sticks hold their first/last logged positions during these periods.</div><details class="advanced" id="betaPanel" open><summary>Visual themes &amp; HUD</summary><input id="betaenabled" type="checkbox" checked hidden><div id="betacontrols"><label>Layout preset</label><select id="betapreset"><option value="stickoverlay" selected>Stick Overlay</option><option value="classic">OSD</option><option value="full">Full Details</option></select><details class="element-custom" id="presetmanager" style="margin-top:14px"><summary>My presets · Save / Import / Export</summary><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px"><select id="userpresets" style="grid-column:1/-1"><option value="">Select saved preset…</option></select><button id="saveuserpreset" type="button">Save current</button><button id="loaduserpreset" type="button">Load selected</button><button id="exportuserpreset" type="button">Export selected</button><button id="exportcurrentpreset" type="button">Export current</button><button id="importuserpreset" type="button">Import JSON…</button><button id="deleteuserpreset" type="button">Delete selected</button><input type="file" id="importpresetfile" accept=".json,application/json" hidden style="display:none"></div><div class="small" style="margin-top:8px">Presets are saved locally in this browser. Export a JSON file to back them up, transfer them, or send a finished theme/layout for inclusion in the app. No flight log data is included.</div></details><label>Colour theme</label><select id="betatheme"><option value="classic" selected>Clean White</option><option value="cyan">Neon Sci-Fi</option><option value="green">Military Green · F-16 HUD</option><option value="sunsetcinema">Sunset — Cinematic</option><option value="sunset">Sunset — Synthwave</option><option value="violet">Cyberpunk Violet</option><option value="amber">Retro Amber</option><option value="ice">Ice Blue</option><option value="custom">Custom Theme · My Artwork</option></select><div class="small">Themes control appearance; layout presets only determine initial elements. Missing telemetry is hidden automatically when a log loads.</div>
-<label>Workshop theme (F-16 HUD)</label><select id="workshopselect"><option value="">Original F-16</option></select><label>Import Theme ZIP</label><input id="workshopzip" type="file" accept=".zip"><div id="workshopstatus" class="small" aria-live="polite"></div><details id="customthemepanel" class="element-custom" style="margin-top:8px" hidden><summary>Create / manage custom theme</summary>
+<label>Import Theme ZIP</label><input id="workshopzip" type="file" accept=".zip"><div id="workshopstatus" class="small" aria-live="polite"></div><div id="workshopoptions" hidden><label><input id="workshoplive" type="checkbox" checked> Live instrument markings</label><div class="small">Show moving scales, pointers and traces in the imported theme's colour.</div><button id="workshopremove" type="button">Remove imported theme</button></div><details id="customthemepanel" class="element-custom" style="margin-top:8px" hidden><summary>Create / manage custom theme</summary>
 <div class="small" style="margin:8px 0">Upload transparent PNG or WebP artwork as your HUD graphics. Choose custom theme colours below, adjust the image and save it as a reusable theme. Artwork stays in your browser unless you export the theme.</div>
 <label>Custom artwork (PNG / WebP)</label><input id="customthemefile" type="file" accept=".png,.webp,image/png,image/webp">
 <div class="two"><div><label>Artwork width (%)</label><input id="customthemewidth" type="range" min="10" max="200" value="100"></div><div><label>Artwork opacity (%)</label><input id="customthemeopacity" type="range" min="0" max="100" value="100"></div></div>
@@ -225,6 +225,16 @@ import {matchDjiMotion} from './dji-motion-match.js';
 import {matchGoProMotion} from './gopro-motion-match.js?v=1.0.1';
 'use strict';
 const $=id=>document.getElementById(id),canvas=$('view'),ctx=canvas.getContext('2d');
+const workshopThemes=new Map();
+function activeWorkshopTheme(){return workshopThemes.get($('betatheme').value)||null}
+function selectedBaseTheme(){return activeWorkshopTheme()?'green':$('betatheme').value}
+let workshopLiveMethods=null;
+function workshopLivePaint(paint){
+ if(!workshopLiveMethods){paint();return}
+ if(!$('workshoplive').checked)return;
+ const old={};for(const k of Object.keys(workshopLiveMethods)){old[k]=ctx[k];ctx[k]=workshopLiveMethods[k]}
+ try{paint()}finally{for(const k of Object.keys(old))ctx[k]=old[k]}
+}
 let telemetryRows=[],telemetryNames=[],telemetryWidgets=[],stickLayout=[{x:.25,y:.5,scale:1,visible:true},{x:.75,y:.5,scale:1,visible:true}],samples=[],duration=0,time=0,playing=false,last=0,recording=false,binaryMode=false,binaryBuffer=null,flightCount=0,demoMode=false,exportTarget="both";const artwork={pointer:null,trail:null,background:null,cross:null};
 // SQ Easter egg: baked-in faces, independent of uploaded custom artwork.
 const sqFaces={happy:new Image(),shocked:new Image()};
@@ -596,7 +606,7 @@ function drawPackGauge(t,w,h,curvePass=null){
  if(!$('packgaugeshow')?.checked)return;
  if(curvePass!==null&&$('packgaugecurve').checked!==curvePass)return;
  const b=packGaugeBounds(w,h),volts=packGaugeVoltage(t),style=$('packgaugestyle').value;
- const military=style==='green'||(style==='auto'&&betaActive()&&$('betatheme').value==='green');
+ const military=style==='green'||(style==='auto'&&betaActive()&&selectedBaseTheme()==='green');
  const ink=$('packgaugevaluecolor')?.value||(military?'#8dffa0':'#ecf3fb');
  const labelInk=$('packgaugelabelcolor')?.value||ink;
  const defaultDim=military?'#365d42':'#697a8a',defaultFill=military?'rgba(7,27,15,.82)':'rgba(14,28,44,.82)';
@@ -738,7 +748,7 @@ function aviationReading(kind,t){
 // primary/accent overrides). Explicit Standard/Military choices remain available.
 function aviationCompassColours(style){
  const themed=style==='auto'&&betaActive();
- const green=style==='green'||(themed&&$('betatheme').value==='green');
+ const green=style==='green'||(themed&&selectedBaseTheme()==='green');
  const primary=themed?$('hudprimary').value:green?'#8dffa0':'#f0f2ee';
  const accent=themed?$('hudaccent').value:green?'#b8ffba':'#ffb568';
  const secondary=themed?betaPalette()[1]:green?'#a1dfb2':'#e1e3e8';
@@ -750,7 +760,7 @@ function drawAviationGauge(kind,t,w,h,curvePass=null){
  const b=aviationGaugeBounds(kind,w,h),data=aviationReading(kind,t);
  const style=$('av'+kind+'style').value,shape=$('av'+kind+'shape').value;
  if(kind==='gpscompass'&&$('avgpscompassdisplay')?.value==='bar'){drawAviationCompassBar(b,data,style);return;}
- const green=style==='green'||(style==='auto'&&betaActive()&&$('betatheme').value==='green');
+ const green=style==='green'||(style==='auto'&&betaActive()&&selectedBaseTheme()==='green');
  const compassColours=kind==='gpscompass'?aviationCompassColours(style):null;
  if(compassColours&&$('avgpscompasscustomcolors')?.checked){compassColours.primary=$('avgpscompassprimarycolor').value;compassColours.secondary=$('avgpscompasssecondarycolor').value;compassColours.accent=$('avgpscompassaccentcolor').value;}
  const custom=$('av'+kind+'customcolors')?.checked;
@@ -871,7 +881,7 @@ function drawAviationGauge(kind,t,w,h,curvePass=null){
 function drawAviationCompassBar(b,data,style){
  // Floating FPV compass tape: short ticks above cardinals/intercardinals,
  // no instrument bezel. The 0% opacity setting leaves true alpha transparency.
- const green=style==='green'||(style==='auto'&&betaActive()&&$('betatheme').value==='green');
+ const green=style==='green'||(style==='auto'&&betaActive()&&selectedBaseTheme()==='green');
  const colours=aviationCompassColours(style);
  const custom=$('avgpscompasscustomcolors')?.checked;
  const ink=custom?$('avgpscompassprimarycolor').value:colours.primary;
@@ -1698,13 +1708,13 @@ ctx.save();if(shape!=='cross'&&shape!=='plus'&&shape!=='custom'&&shape!=='sq'){c
  }
  // Uploaded theme graphics are a background HUD layer. Draw them before
  // the quad and every enabled instrument, telemetry item and stick.
- if($('betatheme').value==='custom')drawBetaGraphics(w,h,t);
+ if(selectedBaseTheme()==='custom')drawBetaGraphics(w,h,t);
  drawCustomOverlayImage(w,h);
  if(!selectiveCurve||!windowQuadCurve||windowQuadCurve.checked)drawMotionLayer(t,w,h,()=>drawQuad(t,w,h));
  drawMotionLayer(t,w,h,()=>{drawTelemetry(t,w,h,selectiveCurve?true:null);drawFlightTimer(t,w,h,selectiveCurve?true:null);drawPackGauge(t,w,h,selectiveCurve?true:null);drawAviationGauges(t,w,h,selectiveCurve?true:null)});
  if($('betapreset').value!=='stickoverlay')betaDemoOsd(w,h);
  // Preserve the built-in theme order; custom artwork is already underneath.
- if($('betatheme').value!=='custom')drawBetaGraphics(w,h,t);
+ if(selectedBaseTheme()!=='custom')drawBetaGraphics(w,h,t);
  // When enabled, stick widgets and HUD must share the same visor transform.
  const curveSticks=!!(flatSticks&&selectiveCurve&&windowStickCurve?.checked);
  if(curveSticks){
@@ -1785,7 +1795,7 @@ function applyUserPreset(p,name){
  }
  syncExportSticksVisibility();
  if(p.controls?.betatheme==='custom'&&p.customTheme)applyCustomTheme(p.customTheme);
- $('customthemepanel').hidden=$('betatheme').value!=='custom';
+ $('customthemepanel').hidden=selectedBaseTheme()!=='custom';
  if(p.sticks?.length===2)stickLayout=p.sticks.map(x=>({...x,pointerScale:Number.isFinite(x.pointerScale)?x.pointerScale:1}));
  if(!Object.prototype.hasOwnProperty.call(p.controls||{},'linksticksizes'))$('linksticksizes').checked=true;
  if($('linksticksizes').checked)setStickSize(0,stickLayout[0].pointerScale??1);
@@ -3098,14 +3108,14 @@ const betaPalettes={
  sunsetcinema:['#ffbd8b','#fff1d4','#ff826b','#f5ce9a'],
  violet:['#c8a0ff','#fff0ff','#ff75bd','#6de6ee']
 };
-function betaPalette(){return betaPalettes[$('betatheme').value]||betaPalettes.classic}
+function betaPalette(){return activeWorkshopTheme()?.palette||betaPalettes[selectedBaseTheme()]||betaPalettes.classic}
 
 // User-supplied Military Green 16:9 layouts (10 Nov 2026).
 // OSD and Full Details retain their exported positions, canvas and styling.
 // Telemetry fields absent from a real log are omitted rather than fabricated.
 const militaryBuiltInPresets={"classic":{"controls":{"canvasformat":"16:9","size":"1920x1080","fps":"60","lead":"0","tail":"0","betaenabled":true,"betapreset":"classic","betatheme":"green","betagraphics":true,"hudprimary":"#74ff9e","hudaccent":"#ffcf65","hudlinktelemetry":true,"hudmotion":true,"hudtop":true,"hudcentre":true,"hudsides":true,"hudbottom":true,"hudopacity":"100","hudmotionsource":"auto","hudsticksmoothing":"65","hudmoveelements":false,"hudmotionstrength":"100","betacurve":"0","betaperspective":"0","betaglow":true,"snapgrid":true,"gridspacing":"128","showguides":false,"mirrorsticks":true,"fadein":"0","fadeout":"0","elementopacity":"100","stickquickleft":"#74ff9e","stickquickright":"#ffcf65","stickquickopacity":"100","leftstickshow":true,"leftstickscale":"72","rightstickshow":true,"rightstickscale":"72","opacity":"100","leftcolor":"#74ff9e","rightcolor":"#ffcf65","stickbg":"#000000","stickbgopacity":"27","pointershape":"circle","pointersize":"100","reverseyaw":false,"reversethrottle":false,"reverseroll":false,"reversepitch":false,"trailstyle":"off","traillength":"65","trailcolor":"#5ad9ce","trailopacity":"65","trailsampling":"40","trailwidth":"100","outlinecolor":"#74ff9e","outlineopacity":"53","outlineshape":"rounded","outlinewidth":"100","crosscolor":"#e0ffe8","crossopacity":"22","crossstyle":"dashed","crosswidth":"100","quadshow":false,"quadmodel":"freestyle","quadscale":"75","quadarm":"#eaf7ff","quadfront":"#74ff9e","quadrear":"#ffcf65","quadbody":"#dbe8f8","quadopacity":"100","quadline":"100","quadmotors":true,"quadnose":true,"flighttimershow":true,"flighttimerx":"82","flighttimery":"55","flighttimersize":"28","flighttimertext":"ARM TIME","flighttimercolormode":"theme","flighttimercolor":"#ffffff","flighttimerlabelcolor":"#73e1da","flighttimerlabel":true,"flighttimercurve":true,"packgaugeshow":false,"packgaugestyle":"auto","packgaugex":"41","packgaugey":"73","packgaugesize":"100","packgaugecells":"auto","packgaugevoltage":true,"packgaugecurve":true,"avspeedshow":false,"avspeedstyle":"auto","avspeedshape":"round","avspeedx":"7","avspeedy":"38","avspeedsize":"100","avspeedcurve":true,"avattitudeshow":false,"avattitudestyle":"auto","avattitudeshape":"round","avattitudex":"40","avattitudey":"38","avattitudesize":"100","avattitudecurve":true,"avaltitudeshow":false,"avaltitudestyle":"auto","avaltitudeshape":"round","avaltitudex":"74","avaltitudey":"38","avaltitudesize":"100","avaltitudecurve":true,"avturnshow":false,"avturnstyle":"auto","avturnshape":"round","avturnx":"7","avturny":"69","avturnsize":"100","avturncurve":true,"avheadingshow":false,"avheadingstyle":"auto","avheadingshape":"round","avheadingx":"40","avheadingy":"69","avheadingsize":"100","avheadingcurve":true,"avverticalshow":false,"avverticalstyle":"auto","avverticalshape":"round","avverticalx":"74","avverticaly":"69","avverticalsize":"100","avverticalcurve":true},"sticks":[{"x":0.3984375,"y":0.8515625,"scale":0.72,"visible":true},{"x":0.6015625,"y":0.8515625,"scale":0.72,"visible":true}],"quad":{"x":0.5,"y":0.5,"scale":0.75},"widgets":[{"name":"vbat","x":0.1171875,"y":0.5625,"alignRight":false,"centeredArrow":false,"enabled":true,"controls":{"rename":"Battery","showLabel":true,"labelColor":"#ffcf65","valueColor":"#74ff9e","size":"24","font":"system-ui, sans-serif","unit":"cv","output":"v","decimals":"1","iconSelect":"auto","curveToggle":true,"cellCount":"auto","cellMode":"total","relative":false}},{"name":"vbat","x":0.1171875,"y":0.5625,"alignRight":false,"centeredArrow":false,"enabled":false,"controls":{"rename":"","labelColor":"#ffcf65","valueColor":"#74ff9e","size":"24","font":"system-ui, sans-serif","unit":"cv","output":"v","decimals":"2","iconSelect":"auto","curveToggle":true,"cellCount":"auto","cellColour":"#ffffff","relative":false}},{"name":"amperage","x":0.1875,"y":0.5625,"alignRight":false,"centeredArrow":false,"enabled":true,"controls":{"rename":"Current Draw","showLabel":true,"labelColor":"#ffcf65","valueColor":"#74ff9e","size":"24","font":"system-ui, sans-serif","unit":"raw","output":"a","decimals":"1","iconSelect":"auto","curveToggle":true,"relative":false}},{"name":"gpsNumSat","x":0.7734375,"y":0.6875,"alignRight":false,"centeredArrow":false,"enabled":false,"controls":{"rename":"GPS Satellites","showLabel":true,"labelColor":"#ffcf65","valueColor":"#74ff9e","size":"24","font":"system-ui, sans-serif","unit":"raw","output":"raw","decimals":"0","iconSelect":"auto","curveToggle":true,"relative":false}},{"name":"gpsSpeed","x":0.05,"y":0.52,"alignRight":false,"centeredArrow":false,"enabled":false,"controls":{"rename":"GPS Speed","showLabel":true,"labelColor":"#ffcf65","valueColor":"#74ff9e","size":"28","font":"system-ui, sans-serif","unit":"cmps","output":"mph","decimals":"0","iconSelect":"auto","curveToggle":true,"relative":false}},{"name":"gpsAltitude","x":0.05,"y":0.62,"alignRight":false,"centeredArrow":false,"enabled":false,"controls":{"rename":"GPS Altitude","showLabel":true,"labelColor":"#ffcf65","valueColor":"#74ff9e","size":"28","font":"system-ui, sans-serif","unit":"m","output":"m","decimals":"1","iconSelect":"auto","curveToggle":true,"relative":true}},{"name":"homeDistance","x":0.05,"y":0.7200000000000001,"alignRight":false,"centeredArrow":false,"enabled":false,"controls":{"rename":"Home Distance","showLabel":true,"labelColor":"#ffcf65","valueColor":"#74ff9e","size":"28","font":"system-ui, sans-serif","unit":"m","output":"m","decimals":"0","iconSelect":"auto","curveToggle":true,"relative":false}},{"name":"homeDirection","x":0.05,"y":0.12,"alignRight":false,"centeredArrow":false,"enabled":false,"controls":{"rename":"Home Arrow","showLabel":true,"labelColor":"#ffcf65","valueColor":"#74ff9e","size":"28","font":"system-ui, sans-serif","unit":"raw","output":"degrees","decimals":"0","iconSelect":"auto","curveToggle":true,"relative":false,"arrowMode":"arrow"}},{"name":"rssi","x":0.7578125,"y":0.5546875,"alignRight":false,"centeredArrow":false,"enabled":true,"controls":{"rename":"RSSI","showLabel":true,"labelColor":"#ffcf65","valueColor":"#74ff9e","size":"24","font":"system-ui, sans-serif","unit":"raw","output":"raw","decimals":"0","iconSelect":"auto","curveToggle":true,"relative":false}},{"name":"mahDrawn","x":0.065,"y":0.12,"alignRight":false,"centeredArrow":false,"enabled":false,"controls":{"rename":"Battery Used","showLabel":true,"labelColor":"#ffcf65","valueColor":"#74ff9e","size":"24","font":"system-ui, sans-serif","unit":"raw","output":"mah","decimals":"0","iconSelect":"auto","curveToggle":true,"relative":false}},{"name":"attitudeRoll","x":0.05,"y":0.42000000000000004,"alignRight":false,"centeredArrow":false,"enabled":false,"controls":{"rename":"attitude Roll","showLabel":true,"labelColor":"#ffcf65","valueColor":"#74ff9e","size":"28","font":"system-ui, sans-serif","unit":"raw","output":"raw","decimals":"2","iconSelect":"auto","curveToggle":true,"relative":false}},{"name":"attitudePitch","x":0.05,"y":0.52,"alignRight":false,"centeredArrow":false,"enabled":false,"controls":{"rename":"attitude Pitch","showLabel":true,"labelColor":"#ffcf65","valueColor":"#74ff9e","size":"28","font":"system-ui, sans-serif","unit":"raw","output":"raw","decimals":"2","iconSelect":"auto","curveToggle":true,"relative":false}}]},"full":{"controls":{"canvasformat":"16:9","size":"1920x1080","fps":"60","lead":"0","tail":"0","betaenabled":true,"betapreset":"full","betatheme":"green","betagraphics":true,"hudprimary":"#74ff9e","hudaccent":"#ffcf65","hudlinktelemetry":true,"hudmotion":true,"hudtop":true,"hudcentre":true,"hudsides":true,"hudbottom":true,"hudopacity":"100","hudmotionsource":"auto","hudsticksmoothing":"65","hudmoveelements":false,"hudmotionstrength":"100","betacurve":"0","betaperspective":"0","betaglow":true,"snapgrid":true,"gridspacing":"128","showguides":false,"mirrorsticks":true,"fadein":"0","fadeout":"0","elementopacity":"100","stickquickleft":"#74ff9e","stickquickright":"#ffcf65","stickquickopacity":"100","leftstickshow":true,"leftstickscale":"72","rightstickshow":true,"rightstickscale":"72","opacity":"100","leftcolor":"#74ff9e","rightcolor":"#ffcf65","stickbg":"#000000","stickbgopacity":"27","pointershape":"circle","pointersize":"100","reverseyaw":false,"reversethrottle":false,"reverseroll":false,"reversepitch":false,"trailstyle":"off","traillength":"65","trailcolor":"#5ad9ce","trailopacity":"65","trailsampling":"40","trailwidth":"100","outlinecolor":"#74ff9e","outlineopacity":"53","outlineshape":"rounded","outlinewidth":"100","crosscolor":"#e0ffe8","crossopacity":"22","crossstyle":"dashed","crosswidth":"100","quadshow":true,"quadmodel":"freestyle","quadscale":"60","quadarm":"#eaf7ff","quadfront":"#74ff9e","quadrear":"#ffcf65","quadbody":"#dbe8f8","quadopacity":"100","quadline":"100","quadmotors":true,"quadnose":true,"flighttimershow":true,"flighttimerx":"74","flighttimery":"84","flighttimersize":"28","flighttimertext":"ARM TIME","flighttimercolormode":"theme","flighttimercolor":"#ffffff","flighttimerlabelcolor":"#73e1da","flighttimerlabel":true,"flighttimercurve":true,"packgaugeshow":false,"packgaugestyle":"auto","packgaugex":"41","packgaugey":"73","packgaugesize":"100","packgaugecells":"auto","packgaugevoltage":true,"packgaugecurve":true,"avspeedshow":false,"avspeedstyle":"auto","avspeedshape":"round","avspeedx":"7","avspeedy":"38","avspeedsize":"100","avspeedcurve":true,"avattitudeshow":false,"avattitudestyle":"auto","avattitudeshape":"round","avattitudex":"40","avattitudey":"38","avattitudesize":"100","avattitudecurve":true,"avaltitudeshow":false,"avaltitudestyle":"auto","avaltitudeshape":"round","avaltitudex":"74","avaltitudey":"38","avaltitudesize":"100","avaltitudecurve":true,"avturnshow":false,"avturnstyle":"auto","avturnshape":"round","avturnx":"7","avturny":"69","avturnsize":"100","avturncurve":true,"avheadingshow":false,"avheadingstyle":"auto","avheadingshape":"round","avheadingx":"40","avheadingy":"69","avheadingsize":"100","avheadingcurve":true,"avverticalshow":false,"avverticalstyle":"auto","avverticalshape":"round","avverticalx":"74","avverticaly":"69","avverticalsize":"100","avverticalcurve":true},"sticks":[{"x":0.3984375,"y":0.8515625,"scale":0.72,"visible":true},{"x":0.6015625,"y":0.8515625,"scale":0.72,"visible":true}],"quad":{"x":0.1328125,"y":0.8125,"scale":0.6},"widgets":[{"name":"vbat","x":0.0625,"y":0.125,"alignRight":false,"centeredArrow":false,"enabled":true,"controls":{"rename":"Battery","showLabel":true,"labelColor":"#74ff9e","valueColor":"#e0ffe8","size":"24","font":"system-ui, sans-serif","unit":"cv","output":"v","decimals":"1","iconSelect":"auto","curveToggle":true,"cellCount":"auto","cellMode":"total","relative":false}},{"name":"vbat","x":0.0625,"y":0.171875,"alignRight":false,"centeredArrow":false,"enabled":true,"controls":{"rename":"","labelColor":"#74ff9e","valueColor":"#e0ffe8","size":"24","font":"system-ui, sans-serif","unit":"cv","output":"v","decimals":"2","iconSelect":"auto","curveToggle":true,"cellCount":"auto","cellColour":"#ffffff","relative":false}},{"name":"amperage","x":0.0625,"y":0.21875,"alignRight":false,"centeredArrow":false,"enabled":true,"controls":{"rename":"Current Draw","showLabel":true,"labelColor":"#ffcf65","valueColor":"#e0ffe8","size":"22","font":"system-ui, sans-serif","unit":"raw","output":"a","decimals":"1","iconSelect":"auto","curveToggle":true,"relative":false}},{"name":"gpsNumSat","x":0.935,"y":0.12,"alignRight":true,"centeredArrow":false,"enabled":true,"controls":{"rename":"GPS Satellites","showLabel":true,"labelColor":"#74ff9e","valueColor":"#e0ffe8","size":"24","font":"system-ui, sans-serif","unit":"raw","output":"raw","decimals":"0","iconSelect":"auto","curveToggle":true,"relative":false}},{"name":"gpsSpeed","x":0.935,"y":0.27,"alignRight":true,"centeredArrow":false,"enabled":true,"controls":{"rename":"GPS Speed","showLabel":true,"labelColor":"#ffcf65","valueColor":"#e0ffe8","size":"24","font":"system-ui, sans-serif","unit":"cmps","output":"mph","decimals":"0","iconSelect":"auto","curveToggle":true,"relative":false}},{"name":"gpsAltitude","x":0.935,"y":0.345,"alignRight":true,"centeredArrow":false,"enabled":true,"controls":{"rename":"GPS Altitude","showLabel":true,"labelColor":"#ffcf65","valueColor":"#e0ffe8","size":"24","font":"system-ui, sans-serif","unit":"m","output":"m","decimals":"1","iconSelect":"auto","curveToggle":true,"relative":true}},{"name":"homeDistance","x":0.734375,"y":0.78125,"alignRight":false,"centeredArrow":false,"enabled":true,"controls":{"rename":"Home Distance","showLabel":true,"labelColor":"#ffcf65","valueColor":"#e0ffe8","size":"24","font":"system-ui, sans-serif","unit":"m","output":"m","decimals":"0","iconSelect":"auto","curveToggle":true,"relative":false}},{"name":"homeDirection","x":0.5,"y":0.075,"alignRight":false,"centeredArrow":true,"enabled":true,"controls":{"rename":"Home Arrow","showLabel":true,"labelColor":"#ffcf65","valueColor":"#e0ffe8","size":"40","font":"system-ui, sans-serif","unit":"raw","output":"degrees","decimals":"0","iconSelect":"auto","curveToggle":true,"relative":false,"arrowMode":"arrow"}},{"name":"rssi","x":0.8671875,"y":0.1796875,"alignRight":false,"centeredArrow":false,"enabled":true,"controls":{"rename":"RSSI","showLabel":true,"labelColor":"#ffcf65","valueColor":"#e0ffe8","size":"24","font":"system-ui, sans-serif","unit":"raw","output":"raw","decimals":"0","iconSelect":"auto","curveToggle":true,"relative":false}},{"name":"mahDrawn","x":0.0625,"y":0.265625,"alignRight":false,"centeredArrow":false,"enabled":true,"controls":{"rename":"Battery Used","showLabel":true,"labelColor":"#ffcf65","valueColor":"#e0ffe8","size":"24","font":"system-ui, sans-serif","unit":"raw","output":"mah","decimals":"0","iconSelect":"auto","curveToggle":true,"relative":false}},{"name":"attitudeRoll","x":0.05,"y":0.42000000000000004,"alignRight":false,"centeredArrow":false,"enabled":false,"controls":{"rename":"attitude Roll","showLabel":true,"labelColor":"#ffcf65","valueColor":"#74ff9e","size":"28","font":"system-ui, sans-serif","unit":"raw","output":"raw","decimals":"2","iconSelect":"auto","curveToggle":true,"relative":false}},{"name":"attitudePitch","x":0.05,"y":0.52,"alignRight":false,"centeredArrow":false,"enabled":false,"controls":{"rename":"attitude Pitch","showLabel":true,"labelColor":"#ffcf65","valueColor":"#74ff9e","size":"28","font":"system-ui, sans-serif","unit":"raw","output":"raw","decimals":"2","iconSelect":"auto","curveToggle":true,"relative":false}}]}};
 function applyMilitaryBuiltInPreset(){
- if($('betatheme').value!=='green')return false;
+ if(selectedBaseTheme()!=='green')return false;
  const data=militaryBuiltInPresets[$('betapreset').value];
  if(!data)return false;
  const savedControls=data.controls;
@@ -3232,7 +3242,7 @@ function neonCategory(item){
  return null;
 }
 function applyNeonPresetFields(){
- if($('betatheme').value!=='cyan')return;
+ if(selectedBaseTheme()!=='cyan')return;
  const layout=$('betapreset').value,positions=neonPresetData[layout];
  if(!positions)return;
  const full=layout==='full';
@@ -3273,7 +3283,7 @@ function applyNeonPresetFields(){
  }
 }
 function applyNeonPresetTheme(){
- if($('betatheme').value!=='cyan')return;
+ if(selectedBaseTheme()!=='cyan')return;
  if($('canvasformat').value==='sticks'){
   $('canvasformat').value='16:9';
   configureCanvas();
@@ -3329,7 +3339,7 @@ function applyBetaOsdFields(){
   if(/(gpsdirectiontohome|homedirection)/.test(n))return 'direction';
   return null;
  };
- const coords=presetPositions(presetName,$('betatheme').value);
+ const coords=presetPositions(presetName,selectedBaseTheme());
  // No placeholder values: only enable elements backed by real fields in this log.
  for(const item of telemetryWidgets)item.check.checked=false;
  // The quad is exclusive to Full Details by default, with manual control thereafter.
@@ -3353,7 +3363,7 @@ function applyBetaOsdFields(){
   if(!item.userValueColour)item.valueColor.value=betaPalette()[1];
   if(item.cellColour&&!item.userCellColour)item.cellColour.value=betaPalette()[0];
  }
- if($('betatheme').value==='cyan')applyNeonPresetFields();
+ if(selectedBaseTheme()==='cyan')applyNeonPresetFields();
  applyPortraitPresetLayout();
  // No matching preset fields should never produce an entirely empty HUD.
  // Leave manual checkbox choices alone in the custom layout.
@@ -3420,8 +3430,12 @@ function resetGraphicsControlsForTheme(){
  }
 }
 function applyBetaTheme(){
+ if(activeWorkshopTheme()){
+  $('betaenabled').checked=true;$('betacontrols').hidden=false;
+  if($('canvasformat').value==='sticks'){$('canvasformat').value='16:9';configureCanvas();$('canvasformat').dispatchEvent(new Event('change'))}
+ }
  resetGraphicsControlsForTheme();
- const theme=$('betatheme').value;
+ const theme=selectedBaseTheme();
  $('customthemepanel').hidden=theme!=='custom';
  // Selecting a designed HUD theme should activate its artwork; the user can
  // still turn graphics off manually afterwards.
@@ -3453,6 +3467,7 @@ function applyBetaTheme(){
  }
  if(theme==='cyan'&&!['9:16','3:4'].includes($('canvasformat').value))applyNeonPresetTheme();
  if(theme==='green'&&!['9:16','3:4'].includes($('canvasformat').value))applyMilitaryBuiltInPreset();
+ if(activeWorkshopTheme())for(const [id,c] of Object.entries({...colourMap,flighttimercolor:primary,flighttimerlabelcolor:accent,stickquickleft:primary,stickquickright:accent})){const el=$(id);if(el?.type==='color')el.value=c}
  applyPortraitPresetLayout();
  // The theme-specific presets may change HUD palette controls after the first
  // colour pass; resolve the linked widget colours against the final palette.
@@ -3470,7 +3485,7 @@ $('betapreset').addEventListener('change',()=>{
  const p=betaPresets[$('betapreset').value];if(!p)return;
  // Preserve both sticks' positions, sizes and visibility across all three layouts.
  // Presets set visibility and placement of their telemetry and optional quad only.
- if($('betatheme').value==='cyan'&&!['9:16','3:4'].includes($('canvasformat').value))applyNeonPresetTheme();
+ if(selectedBaseTheme()==='cyan'&&!['9:16','3:4'].includes($('canvasformat').value))applyNeonPresetTheme();
  applyBetaOsdFields();enforceStickOnlyLayout();update();
 });
 for(const [i,id] of ['leftstickshow','rightstickshow'].entries())$(id).addEventListener('change',()=>{stickLayout[i].visible=$(id).checked;update()});
@@ -3928,7 +3943,7 @@ function f16Power(fields,at){
  return {cell:voltage!==null&&cells>0?voltage/cells:null,cells,scale,amps:a!==null&&ampFactor!==null?a*ampFactor:null};
 }
 function f16IntegratedWidget(item){
- if(!betaActive()||!$('betagraphics').checked||$('betatheme').value!=='green'||$('canvasformat').value==='sticks')return false;
+ if(!betaActive()||!$('betagraphics').checked||selectedBaseTheme()!=='green'||$('canvasformat').value==='sticks')return false;
  const n=f16Norm(item.name);
  if($('hudsides').checked&&item===f16Fields().airspeed)return true;
  if($('hudsides').checked&&/^(gpsspeed|gpsgroundspeed|groundspeed|gpsvelocity|gpsvel|gspd|gpsspeedcmps|gpsspeedmps|gpsaltitude|gpsalt|gpsaltitudem|baroaltitude|baroalt|altitude|height)$/.test(n)){
@@ -4005,7 +4020,7 @@ function drawF16Hud(w,h,t,p,accent,opacity,portrait){
    const xs=points.map(v=>v[0]),ys=points.map(v=>v[1]),minX=Math.min(...xs),minY=Math.min(...ys);
    f16HitBounds.set(id,{x:minX,y:minY,w:Math.max(...xs)-minX,h:Math.max(...ys)-minY,unitX:w*Math.hypot(parent.a,parent.b),unitY:h*Math.hypot(parent.c,parent.d)});
   }
-  try{workshopPaint(id,x,y,bw,bh,paint,w,h,portrait)}finally{ctx.restore()}
+  try{workshopPaint(id,x,y,bw,bh,paint,w,h,portrait,opacity)}finally{ctx.restore()}
  };
  const number=(v,d=0)=>Number.isFinite(v)?v.toFixed(d):null;
  // Top: authentic compact heading scale with a fixed centre index. GPS
@@ -4022,7 +4037,7 @@ function drawF16Hud(w,h,t,p,accent,opacity,portrait){
     const n=base+i*5,dx=f16Delta(n,heading),x=.5+dx/38*span;
     if(Math.abs(dx)>38||Math.abs(x-.5)<.045)continue;
     const major=n%10===0;
-    stroke([[x,hy],[x,hy-(major?.020:.010)]],major?.93:.65);
+    workshopLivePaint(()=>stroke([[x,hy],[x,hy-(major?.020:.010)]],major?.93:.65));
     if(major)text(String(Math.round(f16Wrap(n)/10)%36).padStart(2,'0'),x,hy-.033,12);
    }
    stroke([[.5-span,hy],[.455,hy]],.8);stroke([[.545,hy],[.5+span,hy]],.8);
@@ -4045,7 +4060,7 @@ function drawF16Hud(w,h,t,p,accent,opacity,portrait){
   ctx.restore();
   const roll=((bank*180/Math.PI+180)%360+360)%360-180;
   const ba=(-90+clamp(roll,-60,60))*Math.PI/180,bx=(datumX+Math.cos(ba)*(r-9*scale))/w,by=(originY+Math.sin(ba)*(r-9*scale))/h;
-  stroke([[bx-.007,by+.010],[bx,by-.002],[bx+.007,by+.010]],1,tick*1.3);
+  workshopLivePaint(()=>stroke([[bx-.007,by+.010],[bx,by-.002],[bx+.007,by+.010]],1,tick*1.3));
   });
   if(link){
    const lq=demoMode?98+2*Math.sin(at*.4):f16Read(f.lq,at);
@@ -4070,7 +4085,7 @@ function drawF16Hud(w,h,t,p,accent,opacity,portrait){
    ctx.setLineDash(deg<0?[scale*7,scale*5]:[]);
    for(const side of [-1,1]){
     ctx.beginPath();ctx.moveTo(side*inner,y);ctx.lineTo(side*outer,y);
-    if(deg!==0)ctx.lineTo(side*outer,y+Math.sign(deg)*barStep*.17);ctx.stroke();
+    if(deg!==0)ctx.lineTo(side*outer,y+Math.sign(deg)*barStep*.17);workshopLivePaint(()=>ctx.stroke());
    }
    ctx.setLineDash([]);
    if(deg!==0){
@@ -4116,7 +4131,7 @@ function drawF16Hud(w,h,t,p,accent,opacity,portrait){
      const value=base+i*minorStep,y=mid+(reading.value-value)/minorStep*gap;
      if(y<y0||y>y1||(isSpeed&&value<0))continue;
      const major=Math.abs(value/majorStep-Math.round(value/majorStep))<1e-6;
-     stroke([[rail,y],[rail+dir*(major?.018:.009),y]],major?.9:.62);
+     workshopLivePaint(()=>stroke([[rail,y],[rail+dir*(major?.018:.009),y]],major?.9:.62));
      if(major)text(String(Math.round(value)),rail+dir*.023,y,portrait?11:12,isSpeed?'left':'right',.92);
     }
    }
@@ -4135,7 +4150,7 @@ function drawF16Hud(w,h,t,p,accent,opacity,portrait){
     });
     // Separate vertical trend cue next to the altitude scale.
     const trend=clamp(vs/10,-1,1)*.09;
-    part('verticaltrend',rail-dir*.018-.009,Math.min(mid,mid-trend)-.008,.018,Math.max(.016,Math.abs(trend)+.016),()=>stroke([[rail-dir*.018,mid],[rail-dir*.018,mid-trend]],1,tick*1.2));
+    part('verticaltrend',rail-dir*.018-.009,Math.min(mid,mid-trend)-.008,.018,Math.max(.016,Math.abs(trend)+.016),()=>workshopLivePaint(()=>stroke([[rail-dir*.018,mid],[rail-dir*.018,mid-trend]],1,tick*1.2)));
    }
   }
   const throttle=(demoMode||binaryMode||samples.length)?getSample(at)?.[3]:null;
@@ -4167,7 +4182,7 @@ function drawF16Hud(w,h,t,p,accent,opacity,portrait){
    if(homeDist!==null||homeBearing!==null)records.push(['home','HOME',(track===null&&homeBearing!==null?Math.round(homeBearing)+'° ':'')+(fmtDist(homeDist)||'')]);
    if(trip!==null)records.push(['trip',loggedTrip!==null?'TRIP':'TRIP ~',fmtDist(trip)]);
    records.forEach(([id,label,value],i)=>{const y=ny+i*(portrait?.023:.037);part(id,nx-.20,y-.012,.21,.025,()=>{text(label,nx-.19,y,12,'left',.8);text(value,nx,y,17,'right')})});
-   if(homeBearing!==null&&track!==null)part('homearrow',nx-.275,ny-.037,.07,.074,()=>arrow(nx-.24,ny,f16Delta(homeBearing,track),Math.max(9,scale*18)));
+   if(homeBearing!==null&&track!==null)part('homearrow',nx-.275,ny-.037,.07,.074,()=>workshopLivePaint(()=>arrow(nx-.24,ny,f16Delta(homeBearing,track),Math.max(9,scale*18))));
   }
   // Power history: a deterministic trailing 12-second per-cell voltage trace.
   if(power){
@@ -4185,11 +4200,11 @@ function drawF16Hud(w,h,t,p,accent,opacity,portrait){
      stroke([[gx,gy+gh],[gx+gw,gy+gh]],.45);
      let lastPoint=null;
      for(let j=0;j<values.length;j++){
-      if(values[j]===null){if(points.length>1)stroke(points,1,tick*1.35);points.length=0;continue}
+      if(values[j]===null){if(points.length>1)workshopLivePaint(()=>stroke(points,1,tick*1.35));points.length=0;continue}
       lastPoint=[gx+gw*j/32,gy+gh*(1-(values[j]-low)/Math.max(.1,high-low))];points.push(lastPoint);
      }
-     if(points.length>1)stroke(points,1,tick*1.35);
-     if(lastPoint)dot(...lastPoint,Math.max(1.5,scale*2.5));
+     if(points.length>1)workshopLivePaint(()=>stroke(points,1,tick*1.35));
+     if(lastPoint)workshopLivePaint(()=>dot(...lastPoint,Math.max(1.5,scale*2.5)));
     });
    }
   }
@@ -4206,9 +4221,9 @@ function drawF16Hud(w,h,t,p,accent,opacity,portrait){
    stroke([[left,top],[left+ww,top],[left+ww,top+hh],[left,top+hh],[left,top]],.62);
    text('GPS TRACE',left,top-.016,10,'left');
    text('N',left+.012,top+.016,10,'left');
-   let path=[];for(const v of local){if(v.break&&path.length){if(path.length>1)stroke(path,.8,tick);path=[]}path.push(map(v))}
-   if(path.length>1)stroke(path,.9,tick);
-   const start=map(local[0]),end=map(local[local.length-1]);circle(start[0],start[1],Math.max(2,scale*3),.85);dot(end[0],end[1],Math.max(2,scale*3));
+   let path=[];for(const v of local){if(v.break&&path.length){if(path.length>1)workshopLivePaint(()=>stroke(path,.8,tick));path=[]}path.push(map(v))}
+   if(path.length>1)workshopLivePaint(()=>stroke(path,.9,tick));
+   const start=map(local[0]),end=map(local[local.length-1]);workshopLivePaint(()=>{circle(start[0],start[1],Math.max(2,scale*3),.85);dot(end[0],end[1],Math.max(2,scale*3))});
    });
   }
  }
@@ -4218,11 +4233,11 @@ function drawF16Hud(w,h,t,p,accent,opacity,portrait){
 function drawPortraitHudGraphics(w,h,t){
  // Portrait-only theme artwork. Uses the same drawing path in preview and exports.
  if(!betaActive()||!$('betagraphics').checked)return;
- const theme=$('betatheme').value;
+ const theme=selectedBaseTheme();
  if(theme==='custom'||theme==='classic')return;
  const [primary,,accent]=betaPalette();
- const p=theme==='classic'?'#e7f4fa':primary;
- const a=theme==='classic'?'#ffffff':accent;
+ const p=activeWorkshopTheme()?$('hudprimary').value:theme==='classic'?'#e7f4fa':primary;
+ const a=activeWorkshopTheme()?$('hudaccent').value:theme==='classic'?'#ffffff':accent;
  const opacity=Math.max(0,Math.min(1,Number($('hudopacity').value)/100));
  const u=Math.max(1,w/500),pulse=.76+.24*Math.sin(t*1.8);
  const top=$('hudtop').checked,centre=$('hudcentre').checked,sides=$('hudsides').checked,bottom=$('hudbottom').checked;
@@ -4635,7 +4650,7 @@ function applyPortraitPresetLayout(){
   stick.scale=format==='9:16'?1.48:1.34;
  }
  if(preset==='stickoverlay')return;
- const military=$('betatheme').value==='green'&&$('betagraphics').checked;
+ const military=selectedBaseTheme()==='green'&&$('betagraphics').checked;
  const enabled=telemetryWidgets.filter(item=>item.check.checked&&(!military||!f16IntegratedWidget(item)));
  const rows=Math.max(1,Math.ceil(enabled.length/2));
  const top=military?.085:.105,bottom=military?.145:.55,step=rows<=1?0:Math.min(military?.028:.098,(bottom-top)/(rows-1));
@@ -4666,7 +4681,7 @@ function applyPortraitPresetLayout(){
 function drawBetaGraphics(w,h,t=0){
  // Custom themes are an independent image layer, including portrait layouts.
  // Built-in theme rendering below remains completely unchanged.
- if($('betatheme').value==='custom'){
+ if(selectedBaseTheme()==='custom'){
   if(betaActive()&&$('betagraphics').checked)drawCustomThemeArtwork(w,h,t);
   return;
  }
@@ -4675,8 +4690,8 @@ function drawBetaGraphics(w,h,t=0){
   drawPortraitHudGraphics(w,h,t);
   return;
  }
- if(!betaActive()||!$('betagraphics').checked||$('betatheme').value==='classic')return;
- const theme=$('betatheme').value,p=$('hudprimary').value,a=$('hudaccent').value;
+ if(!betaActive()||!$('betagraphics').checked||selectedBaseTheme()==='classic')return;
+ const theme=selectedBaseTheme(),p=$('hudprimary').value,a=$('hudaccent').value;
  const motion=$('hudmotion').checked;
  const movement=motion?quadHudMotion(t):{roll:0,pitch:0};
  const intensity=clamp(Number($('hudmotionstrength').value)/100,0,2);
@@ -5471,8 +5486,8 @@ let windowStickCurve=null,windowQuadCurve=null;
  control('Label text','flighttimertext','text',{value:'ARM TIME'});
  const timerColourMode=control('Colours','flighttimercolormode','select',{});
  for(const [value,label] of [['theme','Match current theme'],['custom','Custom colours']])timerColourMode.add(new Option(label,value));
- control('Value colour','flighttimercolor','color',{value:betaActive()&&$('betatheme').value==='green'?'#74ff9e':'#ffffff'});
- control('Label colour','flighttimerlabelcolor','color',{value:betaActive()&&$('betatheme').value==='green'?'#74ff9e':'#73e1da'});
+ control('Value colour','flighttimercolor','color',{value:betaActive()&&selectedBaseTheme()==='green'?'#74ff9e':'#ffffff'});
+ control('Label colour','flighttimerlabelcolor','color',{value:betaActive()&&selectedBaseTheme()==='green'?'#74ff9e':'#73e1da'});
  control('Show label','flighttimerlabel','checkbox',{checked:true});
  control('Apply visor curvature','flighttimercurve','checkbox',{checked:true});
  const note=document.createElement('div');note.id='flighttimerstatus';note.className='small';note.style.gridColumn='1/-1';note.textContent=demoMode?'Demo: simulated armed time, looping with preview.':'Armed time when available, otherwise elapsed flight-log time.';grid.append(note);
@@ -5678,7 +5693,7 @@ const themeHudDefaults={classic:100,cyan:100,amber:100,ice:100,green:100,sunset:
 function syncThemeElementControls(){
  const [primary,secondary,accent]=betaPalette();
  $('hudprimary').value=primary;$('hudaccent').value=accent;
- $('hudopacity').value=themeHudDefaults[$('betatheme').value]||55;
+ $('hudopacity').value=themeHudDefaults[selectedBaseTheme()]||55;
  syncHudTelemetryColours();
  $('stickquickleft').value=$('leftcolor').value;
  $('stickquickright').value=$('rightcolor').value;
@@ -5686,7 +5701,7 @@ function syncThemeElementControls(){
 }
 function syncHudTelemetryColours(){
  if(!$('hudlinktelemetry').checked)return;
- const clean=$('betatheme').value==='classic';
+ const clean=selectedBaseTheme()==='classic';
  const primary=clean?'#ffffff':$('hudprimary').value,accent=clean?'#ffffff':$('hudaccent').value;
  for(const item of telemetryWidgets){
   if(!item.userLabelColour)item.labelColor.value=accent;
@@ -5696,7 +5711,7 @@ function syncHudTelemetryColours(){
 }
 function syncPortraitGraphicPartsUI(){
  const vertical=['9:16','3:4'].includes($('canvasformat').value);
- const theme=$('betatheme').value;
+ const theme=selectedBaseTheme();
  const split=['cyan','amber','ice','violet','sunset','sunsetcinema'].includes(theme)&&['9:16','3:4','16:9','4:3'].includes($('canvasformat').value);
  const parts=$('portrait-graphic-parts'),legacy=$('legacy-graphic-regions');
  if(parts)parts.hidden=!split;
@@ -5958,29 +5973,89 @@ function tick(now){if(playing&&!recording){time+=Math.min(.1,(now-last)/1000);if
  document.getElementById('restart-studio-guide')?.addEventListener('click',open);
 })();
 
-const workshopThemes=new Map();let workshopActive=null;
 const crcTable=Array.from({length:256},(_,i)=>{let c=i;for(let j=0;j<8;j++)c=(c&1)?0xedb88320^(c>>>1):c>>>1;return c>>>0});
 function crc32(a){let c=0xffffffff;for(const b of a)c=crcTable[(c^b)&255]^(c>>>8);return (c^0xffffffff)>>>0}
 async function readZip(blob){if(blob.size>100*1024*1024)throw Error('ZIP exceeds 100 MB');const a=new Uint8Array(await blob.arrayBuffer()),d=new DataView(a.buffer),u16=i=>d.getUint16(i,true),u32=i=>d.getUint32(i,true);let end=a.length-22;while(end>=Math.max(0,a.length-65557)&&u32(end)!==0x06054b50)end--;if(end<0||u32(end)!==0x06054b50)throw Error('Invalid ZIP');const count=u16(end+10);if(count>200)throw Error('Too many files');let p=u32(end+16),total=0;const out=new Map();for(let i=0;i<count;i++){if(u32(p)!==0x02014b50)throw Error('Invalid ZIP directory');const flags=u16(p+8),method=u16(p+10),crc=u32(p+16),size=u32(p+20),raw=u32(p+24),nl=u16(p+28),extra=u16(p+30),comment=u16(p+32),off=u32(p+42),name=new TextDecoder().decode(a.slice(p+46,p+46+nl));p+=46+nl+extra+comment;if(!/^(theme\.json|(?:landscape|portrait)\/[a-z]+\.png)$/.test(name))continue;if(out.has(name)||(flags&1)||raw>12*1024*1024||(total+=raw)>100*1024*1024)throw Error('Unsupported ZIP entry');if(u32(off)!==0x04034b50)throw Error('Invalid ZIP entry');const start=off+30+u16(off+26)+u16(off+28);if(start+size>a.length)throw Error('Truncated ZIP entry');let bytes=a.slice(start,start+size);if(method===8){const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();const chunks=[];let len=0;for(;;){const {done,value}=await reader.read();if(done)break;len+=value.length;if(len>raw){await reader.cancel();throw Error('ZIP entry exceeded declared size')}chunks.push(value)}bytes=new Uint8Array(len);let pos=0;for(const c of chunks){bytes.set(c,pos);pos+=c.length}}else if(method!==0)throw Error('Unsupported ZIP compression');if(bytes.length!==raw||crc32(bytes)!==crc)throw Error('ZIP integrity check failed');out.set(name,new Blob([bytes]))}return out}
 async function workshopImport(file){
  const z=await readZip(file),m=JSON.parse(await z.get('theme.json').text());
  if(m.format!=='fpv-overlay-workshop'||m.version!==1||m.template!=='f16')throw Error('Unsupported theme');
- const result={name:String(m.name||'Imported theme'),landscape:{},portrait:{}};
+ const name=String(m.name||'Imported theme').trim().slice(0,100)||'Imported theme',author=String(m.author||'').trim().slice(0,100);
+ const color=(v,fallback)=>typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v)?v:fallback;
+ const result={name,author,key:'workshop:'+encodeURIComponent(author+'|'+name),palette:[color(m.palette?.primary,'#eee5bd'),color(m.palette?.secondary,'#f6f1da'),color(m.palette?.accent,'#ffbf40'),color(m.palette?.highlight,'#eee5bd')],landscape:{},portrait:{}};
  for(const f of ['landscape','portrait'])for(const [id,v] of Object.entries(m.elements?.[f]||{})){
- const blob=z.get(f+'/'+id+'.png');if(!blob)continue;
+ const blob=z.get(f+'/'+id+'.png');if(!blob||!Object.hasOwn(f16PartNames,id))continue;
  if(![v.rect,v.bounds].every(r=>r&&['x','y','w','h'].every(k=>Number.isFinite(r[k]))&&r.w>0&&r.h>0))throw Error('Invalid bounds');
  const img=await createImageBitmap(blob);result[f][id]={...v,img};
  }
+ if(!Object.keys(result.landscape).length&&!Object.keys(result.portrait).length)throw Error('No supported element graphics found');
  return result;
 }
-function workshopPaint(id,x,y,bw,bh,paint,w,h,portrait){
- const e=workshopActive?.[portrait?'portrait':'landscape']?.[id];if(!e){paint();return}
- const W=portrait?1080:1920,H=portrait?1920:1080,r=e.rect,b=e.bounds;
- ctx.drawImage(e.img,(r.x-b.x-b.w/2)*w/W+(x+bw/2)*w,(r.y-b.y-b.h/2)*h/H+(y+bh/2)*h,r.w*w/W,r.h*h/H);
- const old={};if(e.mode==='replace')for(const k of ['stroke','fill','fillRect','strokeRect','drawImage']){old[k]=ctx[k];ctx[k]=()=>{}}
- try{paint()}finally{for(const k of Object.keys(old))ctx[k]=old[k]}
+function workshopPaint(id,x,y,bw,bh,paint,w,h,portrait,opacity){
+ const theme=activeWorkshopTheme();
+ if(!theme){paint();return}
+ const e=theme[portrait?'portrait':'landscape'][id];
+ // A missing replacement is deliberately not filled with original F-16 artwork.
+ if(e){
+  const W=portrait?1080:1920,H=portrait?1920:1080,r=e.rect,b=e.bounds;
+  ctx.save();ctx.globalAlpha*=opacity;
+  ctx.drawImage(e.img,(r.x-b.x-b.w/2)*w/W+(x+bw/2)*w,(r.y-b.y-b.h/2)*h/H+(y+bh/2)*h,r.w*w/W,r.h*h/H);
+  ctx.restore();
+ }
+ const old={},previous=workshopLiveMethods;
+ for(const k of ['stroke','fill','fillRect','strokeRect','drawImage']){old[k]=ctx[k];ctx[k]=()=>{}}
+ workshopLiveMethods=old;
+ try{paint()}finally{workshopLiveMethods=previous;for(const k of Object.keys(old))ctx[k]=old[k]}
 }
-const workshopFile=document.getElementById('workshopzip'),workshopSelect=document.getElementById('workshopselect'),workshopStatus=document.getElementById('workshopstatus');
-workshopFile.onchange=async()=>{const file=workshopFile.files[0];if(!file)return;workshopStatus.textContent='Importing…';try{const theme=await workshopImport(file);workshopThemes.set(theme.name,theme);if(!Array.from(workshopSelect.options).some(o=>o.value===theme.name))workshopSelect.add(new Option(theme.name,theme.name));workshopSelect.value=theme.name;workshopActive=theme;workshopStatus.textContent='Imported. Select F-16 HUD to use this artwork.';update()}catch(e){workshopStatus.textContent='Import failed: '+e.message}finally{workshopFile.value=''}};
-workshopSelect.onchange=()=>{workshopActive=workshopThemes.get(workshopSelect.value)||null;update()};
+const workshopFile=$('workshopzip'),workshopStatus=$('workshopstatus');
+function workshopRegister(theme){
+ const old=workshopThemes.get(theme.key);
+ if(old)for(const f of ['landscape','portrait'])for(const e of Object.values(old[f]))e.img.close();
+ workshopThemes.set(theme.key,theme);
+ const select=$('betatheme');let group=$('workshopgroup');
+ if(!group){group=document.createElement('optgroup');group.id='workshopgroup';group.label='Imported themes';select.append(group)}
+ let option=Array.from(group.children).find(o=>o.value===theme.key);
+ if(!option){option=new Option(theme.name,theme.key);group.append(option)}
+ option.textContent=theme.name;
+}
+function workshopSelectTheme(key){$('betatheme').value=key;$('betatheme').dispatchEvent(new Event('change'))}
+function workshopSyncOptions(){$('workshopoptions').hidden=!activeWorkshopTheme()}
+$('betatheme').addEventListener('change',workshopSyncOptions);
+$('workshoplive').addEventListener('change',update);
+const workshopDB=()=>new Promise((resolve,reject)=>{
+ const request=indexedDB.open('fpv-studio-imported-themes-v1',1);
+ request.onupgradeneeded=()=>request.result.createObjectStore('themes',{keyPath:'key'});
+ request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
+});
+async function workshopStorage(action,value){
+ const db=await workshopDB();
+ try{return await new Promise((resolve,reject)=>{
+  const tx=db.transaction('themes',action==='getAll'?'readonly':'readwrite'),req=tx.objectStore('themes')[action](...(action==='getAll'?[]:[value]));
+  tx.oncomplete=()=>resolve(req.result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+ })}finally{db.close()}
+}
+workshopFile.onchange=async()=>{
+ const file=workshopFile.files[0];if(!file)return;workshopFile.disabled=true;workshopStatus.textContent='Importing…';
+ try{
+  const theme=await workshopImport(file);workshopRegister(theme);workshopSelectTheme(theme.key);
+  workshopStatus.textContent='Imported: '+theme.name;
+  try{await workshopStorage('put',{key:theme.key,file});workshopStatus.textContent+=' — saved on this browser.'}catch(e){workshopStatus.textContent+=' — browser storage unavailable; re-import after reload.'}
+ }catch(e){workshopStatus.textContent='Import failed: '+e.message}finally{workshopFile.value='';workshopFile.disabled=false}
+};
+$('workshopremove').onclick=async()=>{
+ const theme=activeWorkshopTheme();if(!theme)return;
+ try{await workshopStorage('delete',theme.key)}catch(e){workshopStatus.textContent='Could not remove saved theme: '+e.message;return}
+ workshopThemes.delete(theme.key);
+ Array.from($('betatheme').options).find(o=>o.value===theme.key)?.remove();
+ for(const f of ['landscape','portrait'])for(const e of Object.values(theme[f]))e.img.close();
+ workshopSelectTheme('green');workshopStatus.textContent='Removed '+theme.name;
+};
+(async()=>{
+ try{
+  const saved=await workshopStorage('getAll');
+  for(const entry of saved){
+   try{const theme=await workshopImport(entry.file);if(!workshopThemes.has(theme.key))workshopRegister(theme);else for(const f of ['landscape','portrait'])for(const e of Object.values(theme[f]))e.img.close()}catch(e){console.warn('Saved theme could not be loaded',e)}
+  }
+  if(saved.length&&!workshopStatus.textContent)workshopStatus.textContent='Saved themes are available in the Colour theme list.';
+ }catch(e){console.warn('Imported theme storage unavailable',e)}
+})();
 </script></body></html>
